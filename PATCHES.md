@@ -1,11 +1,11 @@
 # ShareX patches for GPUI Fast
 
-ShareX builds the `sharex` branch: `gpui-fast-linux` 0.1.22+sharex.8 and `gpui-fast` 0.1.22+sharex.1. ShareX-Rust pins
-a commit of it with the `rev` of the two `[patch.crates-io]` entries in its `Cargo.toml`.
+ShareX builds the `sharex` branch: `gpui-fast-linux` 0.1.22+sharex.8, `gpui-fast` 0.1.22+sharex.1 and `gpui-fast-windows`
+0.1.22+sharex.1. ShareX-Rust pins a commit of it with the `rev` of the three `[patch.crates-io]` entries in its `Cargo.toml`.
 
 ## At a glance
 
-Thirteen patches on top of upstream `v0.1.22`.
+Fourteen patches on top of upstream `v0.1.22`.
 
 | # | Where | What was wrong | ShareX-Rust issue | Commits | Upstream |
 |---|---|---|---|---|---|
@@ -22,9 +22,11 @@ Thirteen patches on top of upstream `v0.1.22`.
 | 11 | Linux | A pinch zoomed in further than the fingers moved, and out less | #1592 | [`dcf8f0e`](https://github.com/ShareX/gpui-fast/commit/dcf8f0e) | Can go upstream, not proposed yet |
 | 12 | Linux | A drop was lost when the next drag started before its data came | #1384 | [`94eaa74`](https://github.com/ShareX/gpui-fast/commit/94eaa74) | Not proposed: builds on patches 2 and 3 |
 | 13 | Wayland | A window could not be given a maximum size, or a new minimum once open | #1705 | [`32a0df7`](https://github.com/ShareX/gpui-fast/commit/32a0df7) [`c926e78`](https://github.com/ShareX/gpui-fast/commit/c926e78) [`8c319ca`](https://github.com/ShareX/gpui-fast/commit/8c319ca) | Not proposed |
+| 14 | Windows | Quitting while a window that had shown a popup was still open aborted the app on exit | #1720 | [`342683b`](https://github.com/ShareX/gpui-fast/commit/342683b) | Can go upstream as it is: the commit of the draft longbridge/gpui-fast#251 |
 
-Not patches: [`3531ffa`](https://github.com/ShareX/gpui-fast/commit/3531ffa), [`94661e1`](https://github.com/ShareX/gpui-fast/commit/94661e1)
-and [`3d8ac57`](https://github.com/ShareX/gpui-fast/commit/3d8ac57) only package or version the two crates.
+Not patches: [`3531ffa`](https://github.com/ShareX/gpui-fast/commit/3531ffa), [`94661e1`](https://github.com/ShareX/gpui-fast/commit/94661e1),
+[`3d8ac57`](https://github.com/ShareX/gpui-fast/commit/3d8ac57) and [`5f6c4b8`](https://github.com/ShareX/gpui-fast/commit/5f6c4b8) only package or
+version the three crates.
 
 To check this list against the branch: `git log --no-merges 0790213..sharex`. A new patch gets a row here and under
 Details, in the same push.
@@ -50,6 +52,12 @@ sources match it apart from Longbridge's modification notices) and a copy of `re
 the package directory. ShareX-Rust pins it as a second `[patch.crates-io]` entry. Unlike the Linux crate, every platform builds it,
 so a change there must be platform independent and small. Build and test it with
 `cargo test --manifest-path sharex/gpui-fast/Cargo.toml --lib --features test-support`.
+
+`sharex/gpui-fast-windows/Cargo.toml` does the same for GPUI Fast's Windows platform: package `gpui-fast-windows`,
+version `0.1.22+sharex.N`, the published 0.1.22 manifest with its dev-dependencies added and `[lib] path` pointing at
+`crates/gpui_windows/src` (the published sources match it apart from Longbridge's modification notices), and the published
+`LICENSE`. ShareX-Rust pins it as a third `[patch.crates-io]` entry. Build and test it on Windows with
+`cargo test --manifest-path sharex/gpui-fast-windows/Cargo.toml --lib`.
 
 Do not push `main` or any `v*` tag of this repository: a tag starts the publish workflow.
 
@@ -93,4 +101,10 @@ The patch commits keep their original authors (Michael Burr wrote #436 and #1255
 |---|---|---|
 | File drops are pointer input (`crates/gpui/src/window.rs`, `Window::dispatch_event`, lines marked `ShareX patch (ShareX-Rust #1441)`) | `dispatch_event` set `last_input_modality` from the raw event, so `PlatformInput::FileDrop` fell under `_ => self.last_input_modality` and kept `Keyboard` after a key press. The drop's synthesized `MouseMove` and `MouseUp` are hover-gated (`HitboxId::is_hovered` is false while the modality is keyboard), so `on_drop` never fired until the user moved the real mouse. `FileDropEvent::Entered`, `Pending` and `Submit` now set the modality to `Mouse`; `Exited` and `Ended` leave it alone. Tests: `file_drop_after_a_key_press_is_pointer_input_and_fires_on_drop` and `file_drop_exit_and_end_keep_keyboard_modality` | Platform independent and small. Branch `upstream/file-drop-pointer-input` (`c774cba2`) ready; no pull request opened. ShareX-Rust #1441 |
 
-Drop a patch when a `gpui-fast-linux` release has it (or an equivalent); drop the whole fork once none is left.
+## Windows patch (`gpui-fast-windows`, `sharex/gpui-fast-windows`)
+
+| Patch | What and why | Upstream |
+|---|---|---|
+| Free the popups of open windows when the platform stops (`platform_stopped` in `crates/gpui_windows/src/fast/popup_host/mod.rs`, called at the end of `WindowsPlatform::run` in `crates/gpui_windows/src/platform.rs`) | `HOSTS`, a thread local, keeps each window's popup panels and frees them only on that window's `WM_DESTROY`. A window still open when `run` returns (ShareX's main window) kept them until the thread's locals were torn down in `ExitProcess`; `Panel::drop` then called `DestroyWindow`, the panel's input window procedure read `HELD`, already gone, and the panic in an `extern "system"` function aborted the process, which froze ShareX's main window for about 3 seconds on exit. `run` now takes `HOSTS` out after the quit callbacks and drops it outside the borrow, while every thread local is alive. Test: `fast::popup_host::tests::quitting_frees_the_popups_of_open_windows` (a real `WindowsPlatform` app shows a popup beyond its window and quits with it open; `HOSTS` is empty and the panel windows are destroyed once `run` returns). Jaex's commit, unchanged. ShareX-Rust #1720 | Can go upstream as it is: draft longbridge/gpui-fast#251 |
+
+Drop a patch when a GPUI Fast release has it (or an equivalent); drop the whole fork once none is left.
