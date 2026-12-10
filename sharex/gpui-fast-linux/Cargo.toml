@@ -8,7 +8,7 @@
 [package]
 edition = "2024"
 name = "gpui-fast-linux"
-version = "0.1.22+sharex.7"
+version = "0.1.22+sharex.8"
 authors = ["Longbridge"]
 build = false
 publish = false

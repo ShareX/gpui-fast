@@ -761,6 +761,18 @@ fn wayland_file_drag(
     client.start_external_drag(&surface, &payload, actions, Some(on_end))
 }
 
+// ShareX patch: #1705
+/// Changes a toplevel's minimum or maximum size, for `window_size`.
+fn wayland_set_size_limit(client: &WaylandClientStatePtr, window: DropWindow, limit: crate::linux::window_size::SizeLimit) -> bool {
+    let DropWindow::Wayland(surface) = window else { return false };
+    let Some(rc) = client.0.upgrade() else { return false };
+    let Ok(state) = rc.try_borrow() else { return false };
+    // By the map's key, the surface's id: borrowing a window to ask for its surface would panic while GPUI holds it.
+    let window = state.windows.iter().find(|(id, _)| id.as_ptr() as usize == surface).map(|(_, w)| w.clone());
+    drop(state);
+    window.is_some_and(|window| window.set_size_limit(limit))
+}
+
 // ShareX patch: #1427
 /// Activates `window` with a token another process made, for `window_activation::activate`.
 fn wayland_activate_with_token(client: &WaylandClientStatePtr, window: DropWindow, token: &str) -> bool {
@@ -1425,6 +1437,11 @@ impl WaylandConnection {
             let client = pointer.clone(); // ShareX patch: #1427
             move |window, token| wayland_activate_with_token(&client, window, token) // ShareX patch: #1427
         }); // ShareX patch: #1427
+        // Changing a window's minimum and maximum size after it opened. // ShareX patch: #1705
+        crate::linux::window_size::register({ // ShareX patch: #1705
+            let client = pointer.clone(); // ShareX patch: #1705
+            move |window, limit| wayland_set_size_limit(&client, window, limit) // ShareX patch: #1705
+        }); // ShareX patch: #1705
 
         client.register_source(
             handle.insert_source(frame_ping_source, {

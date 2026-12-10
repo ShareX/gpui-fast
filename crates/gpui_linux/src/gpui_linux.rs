@@ -9,3 +9,5 @@ pub use linux::external_drop; // ShareX patch: #436
 pub use linux::file_drag; // ShareX patch: #422
 #[cfg(any(feature = "wayland", feature = "x11"))]
 pub use linux::window_activation; // ShareX patch: #1427
+#[cfg(any(feature = "wayland", feature = "x11"))]
+pub use linux::window_size; // ShareX patch: #1705

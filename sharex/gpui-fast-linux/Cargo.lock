@@ -2051,7 +2051,7 @@ dependencies = [
 
 [[package]]
 name = "gpui-fast-linux"
-version = "0.1.22+sharex.7"
+version = "0.1.22+sharex.8"
 dependencies = [
  "accesskit",
  "accesskit_unix",

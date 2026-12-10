@@ -144,6 +144,8 @@ pub struct WaylandWindowState {
     client_inset: Option<Pixels>,
     client_corner_radii: Corners<Pixels>,
     accesskit_adapter: Option<accesskit_unix::Adapter>,
+    sharex_min_size: Option<Size<Pixels>>, // ShareX patch: #1705
+    sharex_max_size: Option<Size<Pixels>>, // ShareX patch: #1705
 }
 
 pub enum WaylandSurfaceState {
@@ -651,6 +653,8 @@ impl WaylandWindowState {
             client_inset: None,
             client_corner_radii: Corners::default(),
             accesskit_adapter: None,
+            sharex_min_size: options.window_min_size, // ShareX patch: #1705
+            sharex_max_size: None, // ShareX patch: #1705
         })
     }
 
@@ -914,6 +918,30 @@ impl WaylandWindowStatePtr {
 
     pub fn toplevel(&self) -> Option<xdg_toplevel::XdgToplevel> {
         self.state.borrow().surface_state.toplevel().cloned()
+    }
+
+    // ShareX patch: #1705
+    /// Changes the window's minimum or maximum size and sends both again, for `window_size`. False for a window that
+    /// isn't a toplevel, or while GPUI itself is changing the window (a call from inside one of its callbacks).
+    pub(crate) fn set_size_limit(&self, limit: crate::linux::window_size::SizeLimit) -> bool {
+        use crate::linux::window_size::{SizeLimit, protocol_limits};
+        let Ok(mut state) = self.state.try_borrow_mut() else {
+            log::warn!("window_size: the window is busy, its size limit is unchanged");
+            return false;
+        };
+        let Some(toplevel) = state.surface_state.toplevel().cloned() else {
+            return false;
+        };
+        match limit {
+            SizeLimit::Min(size) => state.sharex_min_size = size,
+            SizeLimit::Max(size) => state.sharex_max_size = size,
+        }
+        let cap = state.renderer.as_ref().map_or(i32::MAX, |r| i32::try_from(r.max_texture_size()).unwrap_or(i32::MAX));
+        let (min, max) = protocol_limits(state.sharex_min_size, state.sharex_max_size, cap);
+        toplevel.set_min_size(min.0, min.1);
+        toplevel.set_max_size(max.0, max.1);
+        state.surface.commit();
+        true
     }
 
     /// The `xdg_surface` backing this window, if it has one. Used to anchor child popups.
