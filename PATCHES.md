@@ -1,11 +1,12 @@
 # ShareX patches for GPUI Fast
 
-ShareX builds the `sharex` branch: `gpui-fast-linux` 0.1.22+sharex.8, `gpui-fast` 0.1.22+sharex.1 and `gpui-fast-windows`
-0.1.22+sharex.1. ShareX-Rust pins a commit of it with the `rev` of the three `[patch.crates-io]` entries in its `Cargo.toml`.
+ShareX builds the `sharex` branch: `gpui-fast-linux` 0.1.22+sharex.8, `gpui-fast` 0.1.22+sharex.1, `gpui-fast-windows`
+0.1.22+sharex.1 and AccessKit's `accesskit_atspi_common` 0.19.1+sharex.1. ShareX-Rust pins a commit of it with the `rev` of the
+four `[patch.crates-io]` entries in its `Cargo.toml`.
 
 ## At a glance
 
-Fourteen patches on top of upstream `v0.1.22`.
+Fourteen patches on top of upstream `v0.1.22`, and two (15 and 16) on top of AccessKit's `accesskit_atspi_common` 0.19.1.
 
 | # | Where | What was wrong | ShareX-Rust issue | Commits | Upstream |
 |---|---|---|---|---|---|
@@ -23,10 +24,12 @@ Fourteen patches on top of upstream `v0.1.22`.
 | 12 | Linux | A drop was lost when the next drag started before its data came | #1384 | [`94eaa74`](https://github.com/ShareX/gpui-fast/commit/94eaa74) | Not proposed: builds on patches 2 and 3 |
 | 13 | Wayland | A window could not be given a maximum size, or a new minimum once open | #1705 | [`32a0df7`](https://github.com/ShareX/gpui-fast/commit/32a0df7) [`c926e78`](https://github.com/ShareX/gpui-fast/commit/c926e78) [`8c319ca`](https://github.com/ShareX/gpui-fast/commit/8c319ca) | Not proposed |
 | 14 | Windows | Quitting while a window that had shown a popup was still open aborted the app on exit | #1720 | [`342683b`](https://github.com/ShareX/gpui-fast/commit/342683b) | Can go upstream as it is: the commit of the draft longbridge/gpui-fast#251 |
+| 15 | Linux (AT-SPI) | Combo boxes and submenus reported no expanded state to screen readers | #1226 | [`b63d469`](https://github.com/ShareX/gpui-fast/commit/b63d469) | Can go upstream to AccessKit as it is; not proposed yet |
+| 16 | Linux (AT-SPI) | A combo box's value (the item it shows) didn't reach screen readers | #1226 | [`dabfa8b`](https://github.com/ShareX/gpui-fast/commit/dabfa8b) | Can go upstream to AccessKit; not proposed yet |
 
 Not patches: [`3531ffa`](https://github.com/ShareX/gpui-fast/commit/3531ffa), [`94661e1`](https://github.com/ShareX/gpui-fast/commit/94661e1),
-[`3d8ac57`](https://github.com/ShareX/gpui-fast/commit/3d8ac57) and [`5f6c4b8`](https://github.com/ShareX/gpui-fast/commit/5f6c4b8) only package or
-version the three crates.
+[`3d8ac57`](https://github.com/ShareX/gpui-fast/commit/3d8ac57), [`5f6c4b8`](https://github.com/ShareX/gpui-fast/commit/5f6c4b8) and
+[`ddf6cdf`](https://github.com/ShareX/gpui-fast/commit/ddf6cdf) only package or version the crates.
 
 To check this list against the branch: `git log --no-merges 0790213..sharex`. A new patch gets a row here and under
 Details, in the same push.
@@ -58,6 +61,15 @@ version `0.1.22+sharex.N`, the published 0.1.22 manifest with its dev-dependenci
 `crates/gpui_windows/src` (the published sources match it apart from Longbridge's modification notices), and the published
 `LICENSE`. ShareX-Rust pins it as a third `[patch.crates-io]` entry. Build and test it on Windows with
 `cargo test --manifest-path sharex/gpui-fast-windows/Cargo.toml --lib`.
+
+`sharex/accesskit_atspi_common` is a crate GPUI Fast pulls in rather than one of its own: GPUI Fast's Linux crate reaches
+AccessKit's AT-SPI translation layer through `accesskit_unix` 0.22.1. The directory is the published
+`accesskit_atspi_common` 0.19.1 (AccessKit tag `accesskit_atspi_common-v0.19.1`, `c88605b`; the published sources match
+`platforms/atspi-common` there) with AccessKit's three license files, the published manifest versioned
+`0.19.1+sharex.N`, and its own workspace root. Its source lives in that directory, not in `crates/`, and the patches are
+marked `ShareX patch (ShareX-Rust #<n>)`. ShareX-Rust pins it as a third `[patch.crates-io]` entry at the same `rev`.
+Build and test it with `cargo test --manifest-path sharex/accesskit_atspi_common/Cargo.toml`. Drop it when an
+`accesskit_unix` that GPUI Fast uses has the fixes.
 
 Do not push `main` or any `v*` tag of this repository: a tag starts the publish workflow.
 
@@ -106,5 +118,12 @@ The patch commits keep their original authors (Michael Burr wrote #436 and #1255
 | Patch | What and why | Upstream |
 |---|---|---|
 | Free the popups of open windows when the platform stops (`platform_stopped` in `crates/gpui_windows/src/fast/popup_host/mod.rs`, called at the end of `WindowsPlatform::run` in `crates/gpui_windows/src/platform.rs`) | `HOSTS`, a thread local, keeps each window's popup panels and frees them only on that window's `WM_DESTROY`. A window still open when `run` returns (ShareX's main window) kept them until the thread's locals were torn down in `ExitProcess`; `Panel::drop` then called `DestroyWindow`, the panel's input window procedure read `HELD`, already gone, and the panic in an `extern "system"` function aborted the process, which froze ShareX's main window for about 3 seconds on exit. `run` now takes `HOSTS` out after the quit callbacks and drops it outside the borrow, while every thread local is alive. Test: `fast::popup_host::tests::quitting_frees_the_popups_of_open_windows` (a real `WindowsPlatform` app shows a popup beyond its window and quits with it open; `HOSTS` is empty and the panel windows are destroyed once `run` returns). Jaex's commit, unchanged. ShareX-Rust #1720 | Can go upstream as it is: draft longbridge/gpui-fast#251 |
+
+## AT-SPI patches (`accesskit_atspi_common`, `sharex/accesskit_atspi_common`)
+
+| Patch | What and why | Upstream |
+|---|---|---|
+| Expanded and has-popup states (`NodeWrapper::state` in `src/node.rs`, lines marked `ShareX patch (ShareX-Rust #1226)`) | The AT-SPI adapter had no mapping for AccessKit's `expanded` and `has_popup`, so a combo box or submenu never told a screen reader whether its list was open (UIA and macOS map both). A node with an expanded state is now `expandable`, and `expanded` while it is; a node with a popup has `has-popup`. A change sends `state-changed`, as every state does. Tests: `expanded_maps_to_expandable_and_expanded`, `a_node_without_an_expanded_state_is_not_expandable` and `has_popup_maps_to_has_popup` | Can go upstream to AccessKit as it is (AccessKit takes pull requests); `main` had no mapping on 10 December 2026. Not proposed yet. ShareX-Rust #1226 |
+| A combo box's value (`NodeWrapper::combo_box_value`, used in `attributes` and `notify_property_changes` in `src/node.rs`, lines marked `ShareX patch (ShareX-Rust #1226)`) | A combo box's value (AccessKit `value`, the item it shows) reached UIA's Value pattern but nothing on AT-SPI: the Value interface is numeric and a combo box has no text, and the adapter only names a node after its value for labels. A `ComboBox` with a non-empty value now has a `valuetext` object attribute, which Orca reads first for a combo box's value; editable combo boxes are left alone, as their value is in their text field. AT-SPI has no event for an attribute, so a new value sends `selection-changed` on the combo box, on which Orca presents a focused combo box again. Tests: `a_combo_box_value_is_its_valuetext` and `a_new_combo_box_value_is_a_selection_change` | Can go upstream to AccessKit, which may prefer another shape (for example a child for the selected item); not proposed yet. ShareX-Rust #1226 |
 
 Drop a patch when a GPUI Fast release has it (or an equivalent); drop the whole fork once none is left.

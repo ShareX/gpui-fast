@@ -1,0 +1,61 @@
+# ShareX build of `accesskit_atspi_common`, for `[patch.crates-io]` in ShareX-Rust.
+#
+# GPUI Fast's Linux crate reaches it through `accesskit_unix` 0.22.1. This directory is the published 0.19.1 crate
+# (AccessKit tag `accesskit_atspi_common-v0.19.1`, commit c88605b; the sources match), with AccessKit's license files and
+# the patches listed in PATCHES.md at the repository root. This manifest is the published one with the version raised
+# to `0.19.1+sharex.N` (build metadata, so `^0.19.1` still matches; raise N with each change).
+# It is its own workspace root so the repository's workspace does not claim it.
+[package]
+edition = "2024"
+rust-version = "1.85"
+name = "accesskit_atspi_common"
+version = "0.19.1+sharex.1"
+authors = ["The AccessKit contributors"]
+build = false
+publish = false
+autolib = false
+autobins = false
+autoexamples = false
+autotests = false
+autobenches = false
+description = "accesskit_atspi_common 0.19.1 with ShareX's patches (see PATCHES.md at the repository root)"
+readme = "README.md"
+keywords = [
+    "gui",
+    "ui",
+    "accessibility",
+]
+categories = ["gui"]
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/AccessKit/accesskit"
+resolver = "2"
+
+[features]
+simplified-api = []
+
+[lib]
+name = "accesskit_atspi_common"
+path = "src/lib.rs"
+
+[dependencies.accesskit]
+version = "0.24.1"
+
+[dependencies.accesskit_consumer]
+version = "0.38.0"
+
+[dependencies.atspi-common]
+version = "0.13"
+default-features = false
+
+[dependencies.phf]
+version = "0.13.1"
+features = ["macros"]
+
+[dependencies.serde]
+version = "1.0"
+
+[dependencies.zvariant]
+version = "5.4"
+default-features = false
+
+[workspace]
