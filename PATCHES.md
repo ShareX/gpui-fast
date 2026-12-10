@@ -20,7 +20,7 @@ Twelve patches on top of upstream `v0.1.22`.
 | 9 | X11 | Windows opened with `focus: false` took the keyboard anyway | #1338 | [`f4a5661`](https://github.com/ShareX/gpui-fast/commit/f4a5661) [`d58dd43`](https://github.com/ShareX/gpui-fast/commit/d58dd43) | Branch [`upstream/x11-focus-false`](https://github.com/ShareX/gpui-fast/tree/upstream/x11-focus-false) ready, no pull request opened |
 | 10 | All (core) | Dropping files did nothing after a key press | #1441 | [`80e5641`](https://github.com/ShareX/gpui-fast/commit/80e5641) | Branch [`upstream/file-drop-pointer-input`](https://github.com/ShareX/gpui-fast/tree/upstream/file-drop-pointer-input) ready, no pull request opened |
 | 11 | Linux | A pinch zoomed in further than the fingers moved, and out less | #1592 | [`dcf8f0e`](https://github.com/ShareX/gpui-fast/commit/dcf8f0e) | Can go upstream, not proposed yet |
-| 12 | Linux | A drop was lost when the next drag started before its data came | #1384 | [`94eaa74`](https://github.com/ShareX/gpui-fast/commit/94eaa74) | Not proposed: builds on patches 2 and 3 |
+| 12 | Linux | A drop was lost when the next drag started before its data came | #1384 | [`94eaa74`](https://github.com/ShareX/gpui-fast/commit/94eaa74), then [`3c8e07f`](https://github.com/ShareX/gpui-fast/commit/3c8e07f) | Not proposed: builds on patches 2 and 3 |
 
 Not patches: [`3531ffa`](https://github.com/ShareX/gpui-fast/commit/3531ffa), [`94661e1`](https://github.com/ShareX/gpui-fast/commit/94661e1)
 and [`3d8ac57`](https://github.com/ShareX/gpui-fast/commit/3d8ac57) only package or version the two crates.
