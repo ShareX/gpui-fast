@@ -1,12 +1,13 @@
 # ShareX patches for GPUI Fast
 
-ShareX builds the `sharex` branch: `gpui-fast-linux` 0.1.22+sharex.8, `gpui-fast` 0.1.22+sharex.2, `gpui-fast-windows`
-0.1.22+sharex.2 and AccessKit's `accesskit_atspi_common` 0.19.1+sharex.1. ShareX-Rust pins a commit of it with the `rev` of the
-four `[patch.crates-io]` entries in its `Cargo.toml`.
+ShareX builds the `sharex` branch: `gpui-fast-linux` 0.1.22+sharex.8, `gpui-fast` 0.1.22+sharex.3, `gpui-fast-windows`
+0.1.22+sharex.2, `gpui-fast-apple` 0.1.22+sharex.1, `gpui-fast-macos` 0.1.22+sharex.1 and AccessKit's
+`accesskit_atspi_common` 0.19.1+sharex.1. ShareX-Rust pins a commit of it with the `rev` of the six `[patch.crates-io]`
+entries in its `Cargo.toml`.
 
 ## At a glance
 
-Sixteen patches on top of upstream `v0.1.22`, and two (15 and 16) on top of AccessKit's `accesskit_atspi_common` 0.19.1.
+Twenty patches on top of upstream `v0.1.22`, and two (15 and 16) on top of AccessKit's `accesskit_atspi_common` 0.19.1.
 
 | # | Where | What was wrong | ShareX-Rust issue | Commits | Upstream |
 |---|---|---|---|---|---|
@@ -28,6 +29,8 @@ Sixteen patches on top of upstream `v0.1.22`, and two (15 and 16) on top of Acce
 | 16 | Linux (AT-SPI) | A combo box's value (the item it shows) didn't reach screen readers | #1226 | [`dabfa8b`](https://github.com/ShareX/gpui-fast/commit/dabfa8b) | Can go upstream to AccessKit; not proposed yet |
 | 17 | Windows | Closing a popup/menu window without a drop target logged `RevokeDragDrop` `0x80040100` errors | #1853 | [`943b3a2`](https://github.com/ShareX/gpui-fast/commit/943b3a2) | Can go upstream as it is; not proposed yet |
 | 18 | All (core) | Resolving GPUI Kit's sentinel uninstalled font spammed `failed to load font` warnings | #1853 | [`4c148b0`](https://github.com/ShareX/gpui-fast/commit/4c148b0) | Not proposed: GPUI Kit sentinel-specific |
+| 19 | macOS | A window stayed blank when Metal had no drawable for the frame it drew | #1781 | [`dda4934`](https://github.com/ShareX/gpui-fast/commit/dda4934) | Not proposed yet |
+| 20 | All (core) | The core crate had no way to tell a platform that a frame it drew did not reach the screen | #1781 | [`dda4934`](https://github.com/ShareX/gpui-fast/commit/dda4934) | Platform independent and small; not proposed yet |
 
 Not patches: [`3531ffa`](https://github.com/ShareX/gpui-fast/commit/3531ffa), [`94661e1`](https://github.com/ShareX/gpui-fast/commit/94661e1),
 [`3d8ac57`](https://github.com/ShareX/gpui-fast/commit/3d8ac57), [`5f6c4b8`](https://github.com/ShareX/gpui-fast/commit/5f6c4b8) and
@@ -63,6 +66,15 @@ version `0.1.22+sharex.N`, the published 0.1.22 manifest with its dev-dependenci
 `crates/gpui_windows/src` (the published sources match it apart from Longbridge's modification notices), and the published
 `LICENSE`. ShareX-Rust pins it as a third `[patch.crates-io]` entry. Build and test it on Windows with
 `cargo test --manifest-path sharex/gpui-fast-windows/Cargo.toml --lib`.
+
+`sharex/gpui-fast-apple/Cargo.toml` and `sharex/gpui-fast-macos/Cargo.toml` do the same for GPUI Fast's macOS
+platforms: packages `gpui-fast-apple` and `gpui-fast-macos`, version `0.1.22+sharex.N`, the published 0.1.22 manifests
+with their `[lib] path` pointing at `crates/gpui_apple/src` and `crates/gpui_macos/src` (the published sources match
+them apart from Longbridge's modification notices). The Apple crate keeps its build script, which reads the cbindgen
+inputs (`sharex/gpui`, a link to `crates/gpui`) and the Metal shaders (`src/shaders.metal`, a link to
+`crates/gpui_apple/src/shaders.metal`) from the package directory. ShareX-Rust pins them as two more
+`[patch.crates-io]` entries at the same `rev`. Build and test them on macOS with
+`cargo test --manifest-path sharex/gpui-fast-macos/Cargo.toml --lib`.
 
 `sharex/accesskit_atspi_common` is a crate GPUI Fast pulls in rather than one of its own: GPUI Fast's Linux crate reaches
 AccessKit's AT-SPI translation layer through `accesskit_unix` 0.22.1. The directory is the published
@@ -115,6 +127,7 @@ The patch commits keep their original authors (Michael Burr wrote #436 and #1255
 |---|---|---|
 | File drops are pointer input (`crates/gpui/src/window.rs`, `Window::dispatch_event`, lines marked `ShareX patch (ShareX-Rust #1441)`) | `dispatch_event` set `last_input_modality` from the raw event, so `PlatformInput::FileDrop` fell under `_ => self.last_input_modality` and kept `Keyboard` after a key press. The drop's synthesized `MouseMove` and `MouseUp` are hover-gated (`HitboxId::is_hovered` is false while the modality is keyboard), so `on_drop` never fired until the user moved the real mouse. `FileDropEvent::Entered`, `Pending` and `Submit` now set the modality to `Mouse`; `Exited` and `Ended` leave it alone. Tests: `file_drop_after_a_key_press_is_pointer_input_and_fires_on_drop` and `file_drop_exit_and_end_keep_keyboard_modality` | Platform independent and small. Branch `upstream/file-drop-pointer-input` (`c774cba2`) ready; no pull request opened. ShareX-Rust #1441 |
 | Suppress missing-font warning for GPUI Kit's sentinel font (`crates/gpui/src/text_system.rs` and `crates/gpui/src/fast/text.rs`, lines marked `ShareX patch (ShareX-Rust #1853)`) | GPUI Kit probes fallback font resolution using the deliberately uninstalled family `"gpui-kit-font-that-is-not-installed"`, which caused `TextSystem::resolve_font_uncached` and `fast::text::resolve_font_uncached` to emit `failed to load font` warnings on every startup. `should_warn_missing_font` suppresses the warning only for that sentinel family while keeping warnings for all other missing fonts. Test: `sentinel_uninstalled_font_suppresses_warning_only_for_sentinel`. ShareX-Rust #1853 | Not proposed: GPUI Kit sentinel-specific |
+| Keep the frame a window could not present (`crates/gpui/src/fast/present_retry.rs`, new; lines marked `ShareX patch (ShareX-Rust #1781)`) | The core crate had no way for a platform to say that a frame it drew did not reach the screen, so a platform could only drop the frame. `PresentRetry` is that state: it counts the presentations that failed, tells the platform whether to ask for the frame again, and gives up after ten attempts, so a window that cannot be presented at all stops asking. A frame that reached the screen, or a resize, starts the attempts over. It is exported as `gpui::PresentRetry`. Tests: `a_window_that_presented_a_frame_owes_nothing`, `a_frame_the_platform_could_not_present_is_asked_for_again`, `the_attempts_run_out`, `a_presented_frame_starts_the_attempts_over` and `a_resize_starts_the_attempts_over` | Platform independent and small: it is state only, so it can go upstream as it is. Not proposed yet. ShareX-Rust #1781 |
 
 ## Windows patch (`gpui-fast-windows`, `sharex/gpui-fast-windows`)
 
@@ -122,6 +135,12 @@ The patch commits keep their original authors (Michael Burr wrote #436 and #1255
 |---|---|---|
 | Free the popups of open windows when the platform stops (`platform_stopped` in `crates/gpui_windows/src/fast/popup_host/mod.rs`, called at the end of `WindowsPlatform::run` in `crates/gpui_windows/src/platform.rs`) | `HOSTS`, a thread local, keeps each window's popup panels and frees them only on that window's `WM_DESTROY`. A window still open when `run` returns (ShareX's main window) kept them until the thread's locals were torn down in `ExitProcess`; `Panel::drop` then called `DestroyWindow`, the panel's input window procedure read `HELD`, already gone, and the panic in an `extern "system"` function aborted the process, which froze ShareX's main window for about 3 seconds on exit. `run` now takes `HOSTS` out after the quit callbacks and drops it outside the borrow, while every thread local is alive. Test: `fast::popup_host::tests::quitting_frees_the_popups_of_open_windows` (a real `WindowsPlatform` app shows a popup beyond its window and quits with it open; `HOSTS` is empty and the panel windows are destroyed once `run` returns). Jaex's commit, unchanged. ShareX-Rust #1720 | Can go upstream as it is: draft longbridge/gpui-fast#251 |
 | Ignore `DRAGDROP_E_NOTREGISTERED` in `RevokeDragDrop` (`crates/gpui_windows/src/fast/teardown.rs` and `crates/gpui_windows/src/window.rs`, lines marked `ShareX patch (ShareX-Rust #1853)`) | Both `WindowsWindow::drop` and `teardown::on_destroy` called `RevokeDragDrop(...).log_err()`, logging `ERROR: Trying to revoke a drop target that has not been registered (0x80040100)` when a popup/menu window or already-revoked HWND closed. `teardown::revoke_drag_drop` ignores `DRAGDROP_E_NOTREGISTERED` while still logging any other error. Test: `fast::teardown::tests::revoke_drag_drop_ignores_not_registered_and_logs_other_errors`. ShareX-Rust #1853 | Can go upstream as it is; not proposed yet |
+
+## macOS patches (`gpui-fast-apple`, `gpui-fast-macos`)
+
+| Patch | What and why | Upstream |
+|---|---|---|
+| Retry a frame Metal could not present (`DrawOutcome` in `crates/gpui_apple/src/metal_renderer.rs`, the retry in `crates/gpui_macos/src/window.rs` and `crates/gpui_macos/src/fast/composition.rs`; lines marked `ShareX patch (ShareX-Rust #1781)`) | macOS's Metal layer hands out no drawable while the window it draws into has no size yet, or while the window is not on screen. `MetalRenderer::draw` logged that as an error and returned, so the frame was neither shown nor drawn again, and the window stayed blank until something else drew it. The renderer now says what a draw did (`Presented`, `NoDrawable` or `Failed`), the nil-drawable case is logged at the debug level only, and a window that could not present its frame asks for it again with every frame request (`RequestFrameOptions::require_presentation`), up to ten times, until the frame reaches the screen. A resize or a change of scale starts the attempts over, the display link is woken while a presentation is owed, and `view_frames.did_present()` is called only for a frame that reached the screen. The state itself is the core crate's `PresentRetry` (see Core patch) | Not proposed yet: upstream's `MetalRenderer::draw` returns nothing, so a frame that could not be presented is lost. ShareX-Rust #1781 |
 
 ## AT-SPI patches (`accesskit_atspi_common`, `sharex/accesskit_atspi_common`)
 
