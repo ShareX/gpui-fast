@@ -612,7 +612,10 @@ impl TextSystem {
                 font_id
             }
         };
-        if let Some(error) = font_error {
+        // ShareX patch (ShareX-Rust #1853)
+        if let Some(error) = font_error
+            && should_warn_missing_font(font)
+        {
             log::warn!("failed to load font {font:?}: {error:#}");
         }
         font_id.unwrap_or_else(|| {
@@ -626,6 +629,15 @@ impl TextSystem {
             );
         })
     }
+}
+
+// ShareX patch (ShareX-Rust #1853): GPUI Kit probes fallback font resolution with
+// a deliberately uninstalled sentinel family name; suppress the warning for it
+// while keeping warnings for all other missing fonts.
+pub(crate) const SENTINEL_UNINSTALLED_FONT_FAMILY: &str = "gpui-kit-font-that-is-not-installed";
+
+pub(crate) fn should_warn_missing_font(font: &Font) -> bool {
+    font.family.as_ref() != SENTINEL_UNINSTALLED_FONT_FAMILY
 }
 
 /// The GPUI text layout subsystem.
@@ -1400,5 +1412,14 @@ mod missing_glyph_tests {
 
     fn missing_glyph(grapheme: &'static str) -> MissingGlyph {
         MissingGlyph::new(grapheme.into(), FallbackFontClass::Proportional)
+    }
+
+    #[test]
+    fn sentinel_uninstalled_font_suppresses_warning_only_for_sentinel() {
+        let sentinel = font(SENTINEL_UNINSTALLED_FONT_FAMILY);
+        assert!(!should_warn_missing_font(&sentinel));
+
+        let other = font("Some Missing Font");
+        assert!(should_warn_missing_font(&other));
     }
 }

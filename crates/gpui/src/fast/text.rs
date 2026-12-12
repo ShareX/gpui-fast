@@ -1144,7 +1144,10 @@ fn resolve_font_uncached(text_system: &crate::TextSystem, font: &crate::Font) ->
             ..fallback.clone()
         };
         if let Some(font_id) = cached_font_id(text_system, &as_asked, font, &mut font_error) {
-            if let Some(error) = font_error {
+            // ShareX patch (ShareX-Rust #1853)
+            if let Some(error) = font_error
+                && crate::text_system::should_warn_missing_font(font)
+            {
                 log::warn!("failed to load font {font:?}: {error:#}");
             }
             text_system.font_ids_by_font.write().insert(
