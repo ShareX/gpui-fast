@@ -1380,7 +1380,7 @@ dependencies = [
 
 [[package]]
 name = "gpui-fast-windows"
-version = "0.1.22+sharex.1"
+version = "0.1.22+sharex.2"
 dependencies = [
  "accesskit",
  "accesskit_windows",

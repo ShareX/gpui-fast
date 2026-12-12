@@ -12,7 +12,7 @@ use std::cell::Cell;
 
 use gpui_util::ResultExt;
 use windows::Win32::{
-    Foundation::{HWND, POINT},
+    Foundation::{DRAGDROP_E_NOTREGISTERED, HWND, POINT},
     Graphics::Gdi::ScreenToClient,
     System::Ole::RevokeDragDrop,
 };
@@ -28,11 +28,25 @@ impl Teardown {
     }
 }
 
+/// Revokes the OLE drop target for `hwnd`, ignoring `DRAGDROP_E_NOTREGISTERED`
+/// (`0x80040100`) when no drop target was registered or it was already revoked.
+// ShareX patch (ShareX-Rust #1853)
+pub(crate) fn revoke_drag_drop(hwnd: HWND) {
+    let result = unsafe { RevokeDragDrop(hwnd) };
+    if should_log_revoke_drag_drop_error(&result) {
+        result.log_err();
+    }
+}
+
+fn should_log_revoke_drag_drop_error(result: &windows::core::Result<()>) -> bool {
+    matches!(result, Err(err) if err.code() != DRAGDROP_E_NOTREGISTERED)
+}
+
 /// Called from `WM_DESTROY`, while the handle is still valid.
 pub(crate) fn on_destroy(teardown: &Teardown, hwnd: HWND) {
     teardown.0.set(true);
     crate::fast::popup_host::destroyed(hwnd);
-    unsafe { RevokeDragDrop(hwnd).log_err() };
+    revoke_drag_drop(hwnd);
 }
 
 /// Converts `point` to client coordinates. After `WM_DESTROY` there is no
@@ -40,5 +54,22 @@ pub(crate) fn on_destroy(teardown: &Teardown, hwnd: HWND) {
 pub(crate) fn to_client(teardown: &Teardown, hwnd: HWND, point: &mut POINT) {
     if !teardown.destroyed() {
         unsafe { ScreenToClient(hwnd, point).ok().log_err() };
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use windows::Win32::Foundation::E_FAIL;
+
+    #[test]
+    fn revoke_drag_drop_ignores_not_registered_and_logs_other_errors() {
+        assert!(!should_log_revoke_drag_drop_error(&Ok(())));
+        assert!(!should_log_revoke_drag_drop_error(&Err(
+            windows::core::Error::from(DRAGDROP_E_NOTREGISTERED)
+        )));
+        assert!(should_log_revoke_drag_drop_error(&Err(
+            windows::core::Error::from(E_FAIL)
+        )));
     }
 }

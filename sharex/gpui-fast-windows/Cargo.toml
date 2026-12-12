@@ -9,7 +9,7 @@
 [package]
 edition = "2024"
 name = "gpui-fast-windows"
-version = "0.1.22+sharex.1"
+version = "0.1.22+sharex.2"
 authors = ["Longbridge"]
 build = false
 publish = false

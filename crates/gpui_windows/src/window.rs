@@ -649,8 +649,9 @@ impl Drop for WindowsWindow {
                     return;
                 }
                 let handle = this.hwnd;
+                // ShareX patch (ShareX-Rust #1853)
+                crate::fast::teardown::revoke_drag_drop(handle);
                 unsafe {
-                    RevokeDragDrop(handle).log_err();
                     DestroyWindow(handle).log_err();
                 }
             })
