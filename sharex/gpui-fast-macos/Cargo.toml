@@ -304,4 +304,12 @@ features = ["serde"]
 level = "allow"
 priority = 0
 
+# The core crate carries the `PresentRetry` helper this crate's patch uses, and
+# the Apple crate carries the `DrawOutcome` it asks for, so the package is built
+# against this repository's crates. ShareX-Rust's own `[patch.crates-io]` entries
+# replace them there, and these patches are then ignored.
+[patch.crates-io]
+gpui-fast = { path = "../gpui-fast" }
+gpui-fast-apple = { path = "../gpui-fast-apple" }
+
 [workspace]

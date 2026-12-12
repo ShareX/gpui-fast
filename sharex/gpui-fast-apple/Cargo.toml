@@ -282,4 +282,11 @@ default-features = false
 level = "allow"
 priority = 0
 
+# The core crate carries the `PresentRetry` helper this crate's patch uses, so
+# the package is built against this repository's core crate. ShareX-Rust's own
+# `[patch.crates-io]` entry replaces the core crate there, and these patches are
+# then ignored.
+[patch.crates-io]
+gpui-fast = { path = "../gpui-fast" }
+
 [workspace]

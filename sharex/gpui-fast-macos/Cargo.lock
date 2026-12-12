@@ -1398,9 +1398,7 @@ checksum = "2b83c778dfa203a4d6e56e6669997027f9ff599f84068cb77b1384f4f2a6628b"
 
 [[package]]
 name = "gpui-fast"
-version = "0.1.22"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0000afd34f9b52f967d3a77ccc6d9c6316b7c8478c3630e4ed6afe4df2633ad3"
+version = "0.1.22+sharex.3"
 dependencies = [
  "accesskit",
  "anyhow",
@@ -1472,9 +1470,7 @@ dependencies = [
 
 [[package]]
 name = "gpui-fast-apple"
-version = "0.1.22"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6d73a409cf2372fe37eab323b81541ba73ac6524ed72ce44337b91e2ee7c7e4f"
+version = "0.1.22+sharex.1"
 dependencies = [
  "anyhow",
  "async-task",
