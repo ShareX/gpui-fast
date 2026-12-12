@@ -9,7 +9,7 @@
 [package]
 edition = "2024"
 name = "gpui-fast"
-version = "0.1.22+sharex.2"
+version = "0.1.22+sharex.3"
 authors = ["Longbridge"]
 build = "../../crates/gpui/build.rs"
 publish = false
@@ -18,7 +18,7 @@ autobins = false
 autoexamples = false
 autotests = false
 autobenches = false
-description = "gpui-fast 0.1.22 with a ShareX change (see PATCHES.md at the repository root)"
+description = "gpui-fast 0.1.22 with ShareX's patches (see PATCHES.md at the repository root)"
 keywords = [
     "desktop",
     "gui",

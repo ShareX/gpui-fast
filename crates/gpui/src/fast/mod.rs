@@ -41,6 +41,8 @@ pub(crate) mod number_shaping;
 pub(crate) mod observers;
 pub(crate) mod path_cache;
 pub(crate) mod pointer;
+// ShareX patch (ShareX-Rust #1781)
+pub(crate) mod present_retry;
 pub(crate) mod retained;
 pub(crate) mod rounded_clip;
 pub(crate) mod rounded_clip_scene;

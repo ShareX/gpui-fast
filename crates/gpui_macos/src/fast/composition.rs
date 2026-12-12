@@ -47,8 +47,8 @@ use capture::{
 use crate::{
     renderer,
     window::{
-        FrameSource, MacWindowState, WINDOW_STATE_IVAR, drop_window_state, get_window_state,
-        handle_view_event,
+        FrameSource, MacWindowState, WINDOW_STATE_IVAR, drop_window_state, frame_presented,
+        get_window_state, handle_view_event,
     },
 };
 
@@ -815,28 +815,29 @@ extern "C" fn dealloc_overlay_view(this: &AnyObject, _: Sel) {
 /// scene with that surface's renderer, or the whole scene on the window's
 /// view until the window composes.
 pub(crate) fn draw_composed(window_state: &Rc<Mutex<MacWindowState>>, scene: ComposedScene<'_>) {
-    // As upstream's `draw` does: the view link keeps ticking after a present.
-    let view_frames = match &window_state.lock().frame_source {
-        FrameSource::View(view_frames) => Some(view_frames.clone()),
-        FrameSource::DisplayLink(_) => None,
-    };
-    if let Some(view_frames) = view_frames {
-        view_frames.did_present();
-    }
-    draw_surfaces(window_state, scene);
+    // ShareX patch (ShareX-Rust #1781): the surfaces say whether the frame
+    // reached the screen, so a frame that did not is asked for again.
+    let outcome = draw_surfaces(window_state, scene);
     // After the overlays' input regions are written: a GPUI overlay opened
     // under a still pointer takes the cursor back from the view below.
     unsafe { follow_native_cursor_now(window_state) };
+    // As upstream's `draw` does: the view link keeps ticking after a present.
+    frame_presented(window_state, outcome);
 }
 
-fn draw_surfaces(window_state: &Rc<Mutex<MacWindowState>>, scene: ComposedScene<'_>) {
+fn draw_surfaces(
+    window_state: &Rc<Mutex<MacWindowState>>,
+    scene: ComposedScene<'_>,
+) -> renderer::DrawOutcome {
     let mut lock = window_state.lock();
     let state = &mut *lock;
     let Some(base_surface) = state.fast_composition.base_surface else {
-        state.renderer.draw(scene.scene());
-        return;
+        return state.renderer.draw(scene.scene());
     };
     let whole_scene = whole_scene_layer(scene.scene(), scene.layers());
+    // ShareX patch (ShareX-Rust #1781): a surface that could not present
+    // its part of the frame leaves the frame unpresented.
+    let mut outcome = renderer::DrawOutcome::Presented;
     for (layer_index, layer) in scene.layers().iter().enumerate() {
         let replayed_scene;
         let surface_scene = match whole_scene {
@@ -846,14 +847,14 @@ fn draw_surfaces(window_state: &Rc<Mutex<MacWindowState>>, scene: ComposedScene<
                     Ok(surface_scene) => surface_scene,
                     Err(error) => {
                         log::error!("replaying AppKit composition scene: {error:#}");
-                        return;
+                        return renderer::DrawOutcome::Failed;
                     }
                 };
                 &replayed_scene
             }
         };
         if layer.surface == base_surface {
-            state.renderer.draw(surface_scene);
+            outcome = outcome.combine(state.renderer.draw(surface_scene));
         } else if let Some(surface) = state.fast_composition.gpui_surfaces.get_mut(&layer.surface) {
             let moved = {
                 let hitboxes = scene.layer_hitboxes(layer);
@@ -867,7 +868,7 @@ fn draw_surfaces(window_state: &Rc<Mutex<MacWindowState>>, scene: ComposedScene<
                 regions.extend(hitboxes.iter().cloned());
                 moved
             };
-            surface.renderer.draw(surface_scene);
+            outcome = outcome.combine(surface.renderer.draw(surface_scene));
             let composition = &mut state.fast_composition;
             composition.cursor_views_moved |= moved && !composition.cursor_views.is_empty();
         } else {
@@ -877,6 +878,7 @@ fn draw_surfaces(window_state: &Rc<Mutex<MacWindowState>>, scene: ComposedScene<
             );
         }
     }
+    outcome
 }
 
 /// `present` supplies the current frame's scene after `Frame::finish`.

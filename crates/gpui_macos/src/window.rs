@@ -12,8 +12,8 @@ use gpui::{
     ExternalPaths, FileDropEvent, ForegroundExecutor, FrameRequestSource, KeyDownEvent,
     KeybindingKeystroke, Keystroke, Modifiers, ModifiersChangedEvent, MouseButton, MouseDownEvent,
     MouseMoveEvent, MouseUpEvent, Pixels, PlatformAtlas, PlatformDisplay, PlatformFrameSignal,
-    PlatformInput, PlatformInputHandler, PlatformWindow, Point, PromptButton, PromptLevel,
-    RequestFrameOptions, SharedString, Size, SystemWindowTab, WindowAppearance,
+    PlatformInput, PlatformInputHandler, PlatformWindow, Point, PresentRetry, PromptButton,
+    PromptLevel, RequestFrameOptions, SharedString, Size, SystemWindowTab, WindowAppearance,
     WindowBackgroundAppearance, WindowBounds, WindowControlArea, WindowKind, WindowParams,
     WindowVisibility, point, px, size,
 };
@@ -672,6 +672,9 @@ pub(crate) struct MacWindowState {
     cursor_visible: Arc<AtomicBool>,
     pub(crate) frame_source: FrameSource,
     pub(crate) renderer: renderer::Renderer,
+    /// The frame that was drawn but not presented, and the attempts to present
+    /// it again (ShareX patch (ShareX-Rust #1781)).
+    pub(crate) present_retry: PresentRetry,
     request_frame_callback: Option<Box<dyn FnMut(RequestFrameOptions)>>,
     pub(crate) event_callback: Option<Box<dyn FnMut(PlatformInput) -> gpui::DispatchEventResult>>,
     activate_callback: Option<Box<dyn FnMut(bool)>>,
@@ -1195,6 +1198,7 @@ impl MacWindow {
                     cursor_visible,
                     frame_source,
                     renderer,
+                    present_retry: PresentRetry::default(),
                     request_frame_callback: None,
                     event_callback: None,
                     activate_callback: None,
@@ -2257,17 +2261,21 @@ impl PlatformWindow for MacWindow {
     }
 
     fn draw(&self, scene: &gpui::Scene) {
-        if let Some(view_link) = &self.2 {
-            view_link.did_present();
-        }
         let mut this = self.0.lock();
         let native_view_layout = native_views::plan_layout(&this, scene);
         native_views::update_background(&mut this, scene);
         native_views::scene_drawn(&mut this, scene);
         crate::fast::anchored_popup::drawn(&this);
-        this.renderer.draw(scene);
+        // ShareX patch (ShareX-Rust #1781): the renderer says whether the
+        // frame reached the screen. A frame that did not is asked for again,
+        // instead of being lost.
+        let outcome = this.renderer.draw(scene);
         drop(this);
         native_views::apply_layout(&self.0, native_view_layout);
+        // ShareX patch (ShareX-Rust #1781): only a frame that reached the
+        // screen counts as presented, so the display link is kept in step
+        // with what the window showed.
+        frame_presented(&self.0, outcome);
     }
 
     unsafe fn attach_native_view(
@@ -2398,6 +2406,12 @@ impl PlatformWindow for MacWindow {
                 "layer": layer,
             },
             "request_frame_callback_installed": state.request_frame_callback.is_some(),
+            // ShareX patch (ShareX-Rust #1781): the frame the window is
+            // waiting to present, and the attempts it made.
+            "present_retry": {
+                "pending": state.present_retry.is_pending(),
+                "attempts": state.present_retry.attempts(),
+            },
             "last_reported_visibility": state
                 .last_visibility
                 .map(|visibility| format!("{visibility:?}")),
@@ -3508,6 +3522,9 @@ fn update_window_scale_factor(window_state: &Rc<Mutex<MacWindowState>>) {
     }
 
     lock.renderer.update_drawable_size(drawable_size);
+    // ShareX patch (ShareX-Rust #1781): a new drawable size may bring a
+    // drawable with it, so the attempts to present the frame start over.
+    lock.present_retry.reset();
     crate::fast::composition::scale_factor_changed(&mut lock, scale_factor, drawable_size);
 
     if let Some(mut callback) = lock.resize_callback.take() {
@@ -3604,12 +3621,12 @@ extern "C" fn window_did_change_key_status(this: &AnyObject, selector: Sel, _: *
             if let Some(mut callback) = lock.request_frame_callback.take() {
                 crate::fast::composition::set_presents_with_transaction(&mut lock, true);
                 lock.stop_display_link();
+                // ShareX patch (ShareX-Rust #1781): a frame that could not be
+                // presented is asked for again.
+                let options =
+                    frame_request_options(&lock, signal_at, FrameRequestSource::NativeCallback);
                 drop(lock);
-                callback(RequestFrameOptions {
-                    signal_at,
-                    signal_source: FrameRequestSource::NativeCallback,
-                    ..Default::default()
-                });
+                callback(options);
 
                 let mut lock = window_state.lock();
                 lock.request_frame_callback = Some(callback);
@@ -3717,6 +3734,9 @@ extern "C" fn set_frame_size(this: &AnyObject, _: Sel, size: NSSize) {
     let scale_factor = lock.scale_factor();
     let drawable_size = new_size.to_device_pixels(scale_factor);
     lock.renderer.update_drawable_size(drawable_size);
+    // ShareX patch (ShareX-Rust #1781): a new drawable size may bring a
+    // drawable with it, so the attempts to present the frame start over.
+    lock.present_retry.reset();
     crate::fast::composition::drawable_size_changed(&mut lock, drawable_size);
 
     if let Some(mut callback) = lock.resize_callback.take() {
@@ -3735,12 +3755,11 @@ extern "C" fn display_layer(this: &AnyObject, _: Sel, _: *mut AnyObject) {
     if let Some(mut callback) = lock.request_frame_callback.take() {
         crate::fast::composition::set_presents_with_transaction(&mut lock, true);
         lock.stop_display_link();
+        // ShareX patch (ShareX-Rust #1781): a frame that could not be
+        // presented is asked for again.
+        let options = frame_request_options(&lock, signal_at, FrameRequestSource::NativeCallback);
         drop(lock);
-        callback(RequestFrameOptions {
-            signal_at,
-            signal_source: FrameRequestSource::NativeCallback,
-            ..Default::default()
-        });
+        callback(options);
 
         let mut lock = window_state.lock();
         lock.request_frame_callback = Some(callback);
@@ -3766,12 +3785,11 @@ extern "C" fn step(view: *mut c_void) {
             |(at, source)| (Some(at), source),
         );
         crate::fast::composition::present_for_native_views(&mut lock);
+        // ShareX patch (ShareX-Rust #1781): a frame that could not be
+        // presented is asked for again.
+        let options = frame_request_options(&lock, signal_at, signal_source);
         drop(lock);
-        callback(RequestFrameOptions {
-            signal_at,
-            signal_source,
-            ..Default::default()
-        });
+        callback(options);
         window_state.lock().request_frame_callback = Some(callback);
         native_views::check_pointer_after_frame(&window_state);
     }
@@ -3787,16 +3805,80 @@ fn display_link_frame(window_state: &Rc<Mutex<MacWindowState>>) {
     let Some(mut callback) = lock.request_frame_callback.take() else {
         return;
     };
+    // ShareX patch (ShareX-Rust #1781): a frame that could not be presented
+    // is asked for again.
+    let options = frame_request_options(&lock, signal_at, FrameRequestSource::NativeCallback);
     drop(lock);
     frames.begin_frame();
-    callback(RequestFrameOptions {
-        signal_at,
-        signal_source: FrameRequestSource::NativeCallback,
-        ..Default::default()
-    });
+    callback(options);
     window_state.lock().request_frame_callback = Some(callback);
     frames.end_frame();
     native_views::check_pointer_after_frame(window_state);
+}
+
+/// The options a frame request carries.
+///
+/// A window that could not present its last frame asks for the presentation
+/// again with every frame request, until the frame reaches the screen
+/// (ShareX patch (ShareX-Rust #1781)).
+fn frame_request_options(
+    state: &MacWindowState,
+    signal_at: Option<scheduler::Instant>,
+    signal_source: FrameRequestSource,
+) -> RequestFrameOptions {
+    RequestFrameOptions {
+        signal_at,
+        signal_source,
+        require_presentation: state.present_retry.is_pending(),
+        ..Default::default()
+    }
+}
+
+/// Records how a frame went, and keeps the display link in step with it.
+///
+/// A frame that reached the screen counts as presented, so the display link
+/// keeps ticking. A frame that did not is asked for again on the next tick,
+/// as long as the attempts last (ShareX patch (ShareX-Rust #1781)).
+pub(crate) fn frame_presented(
+    window_state: &Rc<Mutex<MacWindowState>>,
+    outcome: renderer::DrawOutcome,
+) {
+    let presented = outcome == renderer::DrawOutcome::Presented;
+    let mut lock = window_state.lock();
+    let retry = if presented {
+        lock.present_retry.presented();
+        false
+    } else {
+        let retry = lock.present_retry.failed();
+        if outcome == renderer::DrawOutcome::NoDrawable {
+            // The renderer logs the drawable size at the debug level; this
+            // says once per streak that the window is asking for the frame
+            // again, and once that it stopped asking.
+            if lock.present_retry.attempts() == 1 {
+                log::warn!(
+                    "failed to present a frame: the layer has no drawable yet; asking for it again"
+                );
+            } else if !retry {
+                log::warn!("failed to present a frame: the layer has no drawable; giving up");
+            }
+        }
+        retry
+    };
+    // As upstream's `draw` does: the view link keeps ticking after a present.
+    let view_frames = match &lock.frame_source {
+        FrameSource::View(view_frames) => Some(view_frames.clone()),
+        FrameSource::DisplayLink(_) => None,
+    };
+    drop(lock);
+    if let Some(view_frames) = view_frames {
+        if presented {
+            view_frames.did_present();
+        } else if retry {
+            // Keep the link awake, so that the next tick asks for the frame
+            // again.
+            view_frames.wake();
+        }
+    }
 }
 
 /// Draws immediately after a key press instead of waiting up to a full refresh
@@ -3816,13 +3898,12 @@ fn draw_after_input(this: &AnyObject) {
     let Some(mut callback) = lock.request_frame_callback.take() else {
         return;
     };
+    // ShareX patch (ShareX-Rust #1781): a frame that could not be presented
+    // is asked for again.
+    let options = frame_request_options(&lock, signal_at, FrameRequestSource::LocalSchedule);
     drop(lock);
     view_link.clear_pending_wake();
-    callback(RequestFrameOptions {
-        signal_at,
-        signal_source: FrameRequestSource::LocalSchedule,
-        ..Default::default()
-    });
+    callback(options);
     window_state.lock().request_frame_callback = Some(callback);
     native_views::check_pointer_after_frame(&window_state);
 }

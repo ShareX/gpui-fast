@@ -158,6 +158,33 @@ pub struct MetalRenderer {
     headless_render_target: Option<Retained<ProtocolObject<dyn MTLTexture>>>,
 }
 
+/// What a call to [`MetalRenderer::draw`] did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DrawOutcome {
+    /// The frame was rendered and presented.
+    Presented,
+    /// The layer had no drawable for the frame, so nothing was presented.
+    ///
+    /// The layer hands out no drawable while it has no size, or while the
+    /// window is not on screen. The frame is not lost: the caller asks for
+    /// another one (ShareX patch (ShareX-Rust #1781)).
+    NoDrawable,
+    /// The frame could not be rendered.
+    Failed,
+}
+
+impl DrawOutcome {
+    /// Combines two outcomes: a frame that either of them could not present
+    /// did not reach the screen.
+    pub fn combine(self, other: Self) -> Self {
+        match (self, other) {
+            (Self::Failed, _) | (_, Self::Failed) => Self::Failed,
+            (Self::NoDrawable, _) | (_, Self::NoDrawable) => Self::NoDrawable,
+            _ => Self::Presented,
+        }
+    }
+}
+
 impl MetalRenderer {
     /// Creates a new MetalRenderer with a CAMetalLayer for window-based rendering.
     pub fn new(
@@ -469,14 +496,19 @@ impl MetalRenderer {
         // nothing to do
     }
 
-    pub fn draw(&mut self, scene: &Scene) {
+    /// Draws the scene and presents it.
+    ///
+    /// Returns what the draw did. A frame that was not presented has to be
+    /// asked for again, or the window stays blank (ShareX patch
+    /// (ShareX-Rust #1781)).
+    pub fn draw(&mut self, scene: &Scene) -> DrawOutcome {
         let layer = match &self.layer {
             Some(l) => l.clone(),
             None => {
                 log::error!(
                     "draw() called on headless renderer - use render_scene_to_image() instead"
                 );
-                return;
+                return DrawOutcome::Failed;
             }
         };
         // Native views sit beneath the layer, so it can only be opaque, and
@@ -487,11 +519,14 @@ impl MetalRenderer {
             layer.setOpaque(self.opaque && !shows_native_views);
         }
         let Some(drawable) = layer.nextDrawable() else {
-            log::error!(
+            // The layer has no drawable yet: it has no size, or the window
+            // is not on screen. The caller asks for the frame again, so this
+            // is not an error here (ShareX patch (ShareX-Rust #1781)).
+            log::debug!(
                 "failed to retrieve next drawable, drawable size: {:?}",
                 layer.drawableSize()
             );
-            return;
+            return DrawOutcome::NoDrawable;
         };
         // The drawable was sized when the layer handed it out, which can be
         // before a resize the layer has since taken.
@@ -505,7 +540,7 @@ impl MetalRenderer {
             Ok(command_buffer) => command_buffer,
             Err(error) => {
                 log::error!("failed to render: {error:#}");
-                return;
+                return DrawOutcome::Failed;
             }
         };
 
@@ -517,6 +552,8 @@ impl MetalRenderer {
             command_buffer.presentDrawable(ProtocolObject::from_ref(&*drawable));
             command_buffer.commit();
         }
+
+        DrawOutcome::Presented
     }
 
     pub(crate) fn render_frame(

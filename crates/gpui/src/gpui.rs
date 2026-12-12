@@ -142,6 +142,10 @@ pub use fast::layers::scene::{
     LAYER_TILE_TEXTURE_BASE, LayerContent, LayerFrame, LayerKey, SceneLayers, TileCoord,
     decode_layer_tile, layer_tile_id, layer_tile_texture_id, painted_path_key,
 };
+// ShareX patch (ShareX-Rust #1781): the platform backends keep the frame a
+// window is waiting to present.
+#[doc(hidden)]
+pub use fast::present_retry::PresentRetry;
 #[cfg(any(test, feature = "test-support"))]
 pub use fast::stats::LayoutStats;
 pub use geometry::*;
