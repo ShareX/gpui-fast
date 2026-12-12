@@ -69,15 +69,18 @@ version `0.1.22+sharex.N`, the published 0.1.22 manifest with its dev-dependenci
 
 `sharex/gpui-fast-apple/Cargo.toml` and `sharex/gpui-fast-macos/Cargo.toml` do the same for GPUI Fast's macOS
 platforms: packages `gpui-fast-apple` and `gpui-fast-macos`, version `0.1.22+sharex.N`, the published 0.1.22 manifests
-with their `[lib] path` pointing at `crates/gpui_apple/src` and `crates/gpui_macos/src` (the published sources match
-them apart from Longbridge's modification notices). The Apple crate keeps its build script, which reads the cbindgen
-inputs (`sharex/gpui`, a link to `crates/gpui`) and the Metal shaders (`src/shaders.metal`, a link to
-`crates/gpui_apple/src/shaders.metal`) from the package directory. It reads `metal_renderer.rs` from the workspace
-source (`crates/gpui_apple/src`), not from a link in the package: cbindgen resolves `#[path = "fast/frame.rs"]` from
-the path it is given, and a link would make that path miss. The patch uses the core crate's
-`PresentRetry`, so each of them patches that crate (and the Apple crate) into itself, which ShareX-Rust's own
-`[patch.crates-io]` entries then replace. ShareX-Rust pins them as two more `[patch.crates-io]` entries at the same
-`rev`. Build and test them on macOS with `cargo test --manifest-path sharex/gpui-fast-macos/Cargo.toml --lib`.
+with their `[lib] path` pointing at the package's `src` (the published sources match them apart from
+Longbridge's modification notices). Each package mirrors the published crate: `src` is a link to
+`crates/gpui_apple/src` and `crates/gpui_macos/src`, so `src/metal_renderer.rs`, `src/shaders.metal` and
+`src/fast/` sit next to the manifest exactly as they do in the published crate. The Apple crate keeps its build
+script, which reads the cbindgen inputs (`sharex/gpui`, a link to `crates/gpui`) and the Metal shaders
+(`src/shaders.metal`, through the `src` link) from the package directory. The link covers the whole `src`
+directory, not single files: cbindgen resolves `#[path = "fast/frame.rs"]` from the path it is given, so
+`src/fast/frame.rs` has to sit next to `src/metal_renderer.rs`. The macOS crate has no build script, as the
+published crate has none. The patch uses the core crate's `PresentRetry`, so each of them patches that crate (and
+the Apple crate) into itself, which ShareX-Rust's own `[patch.crates-io]` entries then replace. ShareX-Rust pins
+them as two more `[patch.crates-io]` entries at the same `rev`. Build and test them on macOS with
+`cargo test --manifest-path sharex/gpui-fast-macos/Cargo.toml --lib`.
 
 `sharex/accesskit_atspi_common` is a crate GPUI Fast pulls in rather than one of its own: GPUI Fast's Linux crate reaches
 AccessKit's AT-SPI translation layer through `accesskit_unix` 0.22.1. The directory is the published

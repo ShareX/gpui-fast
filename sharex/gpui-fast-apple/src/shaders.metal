@@ -1,1 +1,0 @@
-../../../crates/gpui_apple/src/shaders.metal

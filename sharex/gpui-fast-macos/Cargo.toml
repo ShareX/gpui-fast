@@ -2,9 +2,11 @@
 #
 # The source is `crates/gpui_macos`, the crate GPUI Fast publishes as `gpui-fast-macos`, with the patch listed in
 # PATCHES.md. This manifest is the published 0.1.22 manifest with the version raised to `0.1.22+sharex.N` (build
-# metadata, so `^0.1.22` still matches) and the library path pointing at the workspace source (the published sources
-# match it apart from Longbridge's modification notices). It depends on the published crates, not on this repository's
-# workspace crates, so ShareX gets one copy of GPUI Fast.
+# metadata, so `^0.1.22` still matches) and the library path pointing at the package's linked sources (the
+# published sources match it apart from Longbridge's modification notices). It depends on the published crates, not on
+# this repository's workspace crates, so ShareX gets one copy of GPUI Fast.
+# The package mirrors the published layout: `src` is a link to `crates/gpui_macos/src`. The published crate has no
+# build script, so this one has none either.
 # It is its own workspace root so the repository's workspace does not claim it.
 [package]
 edition = "2024"
@@ -43,7 +45,7 @@ test-support = [
 
 [lib]
 name = "gpui_macos"
-path = "../../crates/gpui_macos/src/gpui_macos.rs"
+path = "src/gpui_macos.rs"
 doctest = false
 
 [dependencies.gpui]

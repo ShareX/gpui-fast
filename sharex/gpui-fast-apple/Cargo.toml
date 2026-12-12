@@ -2,13 +2,12 @@
 #
 # The source is `crates/gpui_apple`, the crate GPUI Fast publishes as `gpui-fast-apple`, with the patch listed in
 # PATCHES.md. This manifest is the published 0.1.22 manifest with the version raised to `0.1.22+sharex.N` (build
-# metadata, so `^0.1.22` still matches), the build script and library path pointing at the workspace source (the
-# published sources match it apart from Longbridge's modification notices). It depends on the published crates, not on
-# this repository's workspace crates, so ShareX gets one copy of GPUI Fast.
-# The build script reads the cbindgen inputs (the core crate's sources) and the Metal shaders from the package
-# directory, so `sharex/gpui` points at `crates/gpui` and `src/shaders.metal` at the workspace's shader file.
-# `src/metal_renderer.rs` is not linked here: the build script reads the workspace file, because cbindgen
-# resolves `#[path]` from the path it is given.
+# metadata, so `^0.1.22` still matches), the build script and library path pointing at the package's linked
+# sources (the published sources match it apart from Longbridge's modification notices). It depends on the published
+# crates, not on this repository's workspace crates, so ShareX gets one copy of GPUI Fast.
+# The package mirrors the published layout: `src` is a link to `crates/gpui_apple/src`, so the build script finds
+# `src/metal_renderer.rs`, `src/shaders.metal` and `src/fast/` next to its manifest, and the core crate's sources
+# sit in `sharex/gpui`, a link to `crates/gpui`.
 # It is its own workspace root so the repository's workspace does not claim it.
 [package]
 edition = "2024"
@@ -41,7 +40,7 @@ test-support = ["gpui/test-support"]
 
 [lib]
 name = "gpui_apple"
-path = "../../crates/gpui_apple/src/gpui_apple.rs"
+path = "src/gpui_apple.rs"
 doctest = false
 
 [dependencies.gpui]
