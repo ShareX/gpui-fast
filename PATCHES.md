@@ -72,7 +72,9 @@ platforms: packages `gpui-fast-apple` and `gpui-fast-macos`, version `0.1.22+sha
 with their `[lib] path` pointing at `crates/gpui_apple/src` and `crates/gpui_macos/src` (the published sources match
 them apart from Longbridge's modification notices). The Apple crate keeps its build script, which reads the cbindgen
 inputs (`sharex/gpui`, a link to `crates/gpui`) and the Metal shaders (`src/shaders.metal`, a link to
-`crates/gpui_apple/src/shaders.metal`) from the package directory. The patch uses the core crate's
+`crates/gpui_apple/src/shaders.metal`) from the package directory. It reads `metal_renderer.rs` from the workspace
+source (`crates/gpui_apple/src`), not from a link in the package: cbindgen resolves `#[path = "fast/frame.rs"]` from
+the path it is given, and a link would make that path miss. The patch uses the core crate's
 `PresentRetry`, so each of them patches that crate (and the Apple crate) into itself, which ShareX-Rust's own
 `[patch.crates-io]` entries then replace. ShareX-Rust pins them as two more `[patch.crates-io]` entries at the same
 `rev`. Build and test them on macOS with `cargo test --manifest-path sharex/gpui-fast-macos/Cargo.toml --lib`.

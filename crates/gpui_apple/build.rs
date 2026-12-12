@@ -84,8 +84,20 @@ mod apple_build {
             gpui_dir.join("src/platform.rs"),
         ];
 
-        // Source files from this crate
-        let local_src_paths = [crate_dir.join("src/metal_renderer.rs")];
+        // Source files from this crate. In the workspace this is
+        // `crates/gpui_apple/src/metal_renderer.rs`. The ShareX package
+        // (`sharex/gpui-fast-apple`) keeps this build script but its manifest
+        // directory is the package, which does not contain that file. Give
+        // cbindgen the workspace path: it resolves `#[path = "fast/frame.rs"]`
+        // from the path it is given, so a symlink in the package would look
+        // for `fast/frame.rs` next to the link and fail to open it.
+        let packaged = crate_dir.join("src/metal_renderer.rs");
+        let local_metal_renderer = if packaged.exists() {
+            packaged
+        } else {
+            crate_dir.join("../../crates/gpui_apple/src/metal_renderer.rs")
+        };
+        let local_src_paths = [local_metal_renderer];
 
         for src_path in gpui_src_paths.iter().chain(local_src_paths.iter()) {
             println!("cargo:rerun-if-changed={}", src_path.display());

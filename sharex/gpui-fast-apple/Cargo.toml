@@ -7,6 +7,8 @@
 # this repository's workspace crates, so ShareX gets one copy of GPUI Fast.
 # The build script reads the cbindgen inputs (the core crate's sources) and the Metal shaders from the package
 # directory, so `sharex/gpui` points at `crates/gpui` and `src/shaders.metal` at the workspace's shader file.
+# `src/metal_renderer.rs` is not linked here: the build script reads the workspace file, because cbindgen
+# resolves `#[path]` from the path it is given.
 # It is its own workspace root so the repository's workspace does not claim it.
 [package]
 edition = "2024"
