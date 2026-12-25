@@ -1,8 +1,8 @@
 # ShareX build of `gpui-fast-windows`, for `[patch.crates-io]` in ShareX-Rust.
 #
 # The source is `crates/gpui_platform_windows`, the crate GPUI Fast publishes as `gpui-fast-windows`, with the patch
-# listed in PATCHES.md. This manifest is the published 0.1.23 manifest with the version raised to `0.1.23+sharex.N`
-# (build metadata, so `^0.1.23` still matches) and the library path pointing at the workspace source. Its build script
+# listed in PATCHES.md. This manifest is the published 0.1.24 manifest with the version raised to `0.1.24+sharex.N`
+# (build metadata, so `^0.1.24` still matches) and the library path pointing at the workspace source. Its build script
 # is `build.rs` here: the crate's own reads `resources/` next to the manifest, and a symlink to the crate's folder is a
 # plain file in a Windows checkout, so this one embeds `../../crates/gpui_platform_windows/resources/gpui.rc` by path.
 # It depends on the published crates, not on this repository's workspace crates, so ShareX gets one copy of GPUI Fast.
@@ -10,7 +10,7 @@
 [package]
 edition = "2024"
 name = "gpui-fast-windows"
-version = "0.1.23+sharex.2"
+version = "0.1.24+sharex.1"
 authors = ["Longbridge"]
 build = "build.rs"
 publish = false
@@ -19,7 +19,7 @@ autobins = false
 autoexamples = false
 autotests = false
 autobenches = false
-description = "gpui-fast-windows 0.1.23 with a ShareX change (see PATCHES.md at the repository root)"
+description = "gpui-fast-windows 0.1.24 with a ShareX change (see PATCHES.md at the repository root)"
 license = "Apache-2.0"
 repository = "https://github.com/ShareX/gpui-fast"
 resolver = "2"
@@ -74,17 +74,17 @@ version = "1.0"
 version = "0.3.34"
 
 [target.'cfg(target_os = "windows")'.dependencies.gpui]
-version = "^0.1.23"
+version = "^0.1.24"
 default-features = false
 package = "gpui-fast"
 
 [target.'cfg(target_os = "windows")'.dependencies.gpui_renderer_d3d11]
-version = "^0.1.23"
+version = "^0.1.24"
 optional = true
 package = "gpui-fast-d3d11"
 
 [target.'cfg(target_os = "windows")'.dependencies.gpui_scheduler]
-version = "^0.1.23"
+version = "^0.1.24"
 package = "gpui-fast-scheduler"
 
 [target.'cfg(target_os = "windows")'.dependencies.gpui_util]
