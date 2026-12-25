@@ -561,6 +561,7 @@ pub(crate) fn mouse_left(inner: &WindowsWindowInner) -> Option<()> {
     };
     if popup_at(window, crate::fast::pointer_exit::message_point()).is_some() {
         inner.state.hovered.set(false);
+        inner.state.mouse_tracking.set(false);
         return None;
     }
     Some(())
@@ -674,15 +675,18 @@ mod tests {
     };
 
     use gpui::{
-        AppContext, Application, Bounds, Context, IntoElement, ParentElement, QuitMode, Render,
-        Styled, Window, WindowBounds, WindowOptions, deferred, div, point, px, rgb, size,
+        AppContext, Application, Bounds, Context, InteractiveElement, IntoElement, ParentElement,
+        QuitMode, Render, Styled, Window, WindowBounds, WindowOptions, deferred, div, point, px,
+        rgb, size,
     };
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
     use windows::Win32::{
-        Foundation::{HWND, RECT, WPARAM},
+        Foundation::{HWND, POINT, RECT, WPARAM},
+        Graphics::Gdi::ClientToScreen,
         UI::WindowsAndMessaging::{
-            DestroyWindow, GetWindowRect, IsWindow, PostQuitMessage, SWP_NOACTIVATE, SWP_NOSIZE,
-            SWP_NOZORDER, SetWindowPos, WM_SHOWWINDOW, WM_WINDOWPOSCHANGING,
+            DestroyWindow, GetCursorPos, GetWindowRect, HWND_TOPMOST, IsWindow, PostQuitMessage,
+            SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SetCursorPos, SetWindowPos,
+            WM_SHOWWINDOW, WM_WINDOWPOSCHANGING,
         },
     };
 
@@ -718,6 +722,7 @@ mod tests {
                         .left(px(20.))
                         .w(px(120.))
                         .h(px(120.))
+                        .occlude()
                         .bg(rgb(0x3366cc)),
                 )
                 .beyond_window()
@@ -952,5 +957,92 @@ mod tests {
                 "a popup window was left open after run returned"
             );
         }
+    }
+
+    /// Moves the pointer between a window and its popup, then away from both
+    /// and back: the window knows each time whether the pointer is over it.
+    /// It went on thinking the pointer was elsewhere, and so left the cursor
+    /// of the window the pointer came from.
+    #[test]
+    #[ignore = "moves the real pointer, which no other window may be under"]
+    fn a_window_is_hovered_again_after_the_pointer_left_its_popup() {
+        let seen = Rc::new(std::cell::RefCell::new(Vec::new()));
+        let platform = Rc::new(WindowsPlatform::new(false).unwrap());
+        Application::with_platform(platform).run({
+            let seen = seen.clone();
+            move |cx| {
+                cx.set_quit_mode(QuitMode::Explicit);
+                let options = WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(Bounds::new(
+                        point(px(120.), px(120.)),
+                        size(px(320.), px(200.)),
+                    ))),
+                    focus: false,
+                    ..Default::default()
+                };
+                let window = cx.open_window(options, |_, cx| cx.new(|_| WithPopup(Some(150.))));
+                cx.spawn(async move |cx| {
+                    let window = window.await.unwrap();
+                    let (owner, scale) = window
+                        .update(cx, |_, window, _| {
+                            let RawWindowHandle::Win32(handle) =
+                                HasWindowHandle::window_handle(window).unwrap().as_raw()
+                            else {
+                                unreachable!()
+                            };
+                            (HWND(handle.hwnd.get() as *mut _), window.scale_factor())
+                        })
+                        .unwrap();
+                    let opened = Instant::now();
+                    while shown_panel(owner).is_none() && opened.elapsed() < Duration::from_secs(5)
+                    {
+                        cx.background_executor()
+                            .timer(Duration::from_millis(10))
+                            .await;
+                    }
+                    let mut before = POINT::default();
+                    unsafe {
+                        // Above whatever is open where the test runs.
+                        let flags = SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE;
+                        SetWindowPos(owner, Some(HWND_TOPMOST), 0, 0, 0, 0, flags).unwrap();
+                        GetCursorPos(&mut before).unwrap();
+                    }
+                    let (in_window, in_popup, away) = ((200., 60.), (60., 230.), (600., 60.));
+                    for (x, y) in [
+                        in_window, in_popup, in_window, in_popup, away, in_window, away,
+                    ] {
+                        // Two moves: Windows may drop the first over a window
+                        // it has just come to.
+                        for step in 0..2 {
+                            let mut at = POINT {
+                                x: (x * scale) as i32 + step,
+                                y: (y * scale) as i32,
+                            };
+                            unsafe {
+                                let _ = ClientToScreen(owner, &mut at);
+                                SetCursorPos(at.x, at.y).unwrap();
+                            }
+                            cx.background_executor()
+                                .timer(Duration::from_millis(60))
+                                .await;
+                        }
+                        let hovered = window
+                            .update(cx, |_, window, _| window.is_window_hovered())
+                            .unwrap();
+                        seen.borrow_mut().push(hovered);
+                    }
+                    unsafe {
+                        SetCursorPos(before.x, before.y).unwrap();
+                        PostQuitMessage(0);
+                    }
+                })
+                .detach();
+            }
+        });
+        assert_eq!(
+            *seen.borrow(),
+            [true, true, true, true, false, true, false],
+            "window, popup, window, popup, away, window, away"
+        );
     }
 }
