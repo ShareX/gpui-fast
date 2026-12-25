@@ -1,15 +1,15 @@
 # ShareX build of `gpui-fast` (GPUI Fast's core crate), for `[patch.crates-io]` in ShareX-Rust.
 #
 # The source is `crates/gpui`, the crate GPUI Fast publishes as `gpui-fast`, with the patch listed in PATCHES.md. This
-# manifest is the published 0.1.23 manifest with the version raised to `0.1.23+sharex.N` (build metadata, so
-# `^0.1.23` still matches) and the build script and library paths pointing at the workspace source. `src` is a symlink
+# manifest is the published 0.1.24 manifest with the version raised to `0.1.24+sharex.N` (build metadata, so
+# `^0.1.24` still matches) and the build script and library paths pointing at the workspace source. `src` is a symlink
 # to `../../crates/gpui/src` so `gpui-fast-apple`'s build script finds the shader headers via `DEP_GPUI_ROOT` on macOS,
 # while Windows compiles `../../crates/gpui/src/gpui.rs` directly without needing symlinks.
 # It is its own workspace root so the repository's workspace does not claim it.
 [package]
 edition = "2024"
 name = "gpui-fast"
-version = "0.1.23+sharex.1"
+version = "0.1.24+sharex.1"
 authors = ["Longbridge"]
 build = "../../crates/gpui/build.rs"
 links = "gpui"
@@ -19,7 +19,7 @@ autobins = false
 autoexamples = false
 autotests = false
 autobenches = false
-description = "gpui-fast 0.1.23 with ShareX's patches (see PATCHES.md at the repository root)"
+description = "gpui-fast 0.1.24 with ShareX's patches (see PATCHES.md at the repository root)"
 keywords = [
     "desktop",
     "gui",
@@ -129,11 +129,11 @@ version = "7.7.1"
 optional = true
 
 [dependencies.gpui_macros]
-version = "^0.1.23"
+version = "^0.1.24"
 package = "gpui-fast-macros"
 
 [dependencies.gpui_scheduler]
-version = "^0.1.23"
+version = "^0.1.24"
 package = "gpui-fast-scheduler"
 
 [dependencies.gpui_shared_string]
@@ -503,7 +503,7 @@ features = [
 ]
 
 [dev-dependencies]
-gpui_scheduler = { version = "^0.1.23", features = ["test-support"], package = "gpui-fast-scheduler" }
+gpui_scheduler = { version = "^0.1.24", features = ["test-support"], package = "gpui-fast-scheduler" }
 lyon_extra = "1.1.0"
 rand = { version = "0.9", default-features = true }
 static_assertions = "1.1"

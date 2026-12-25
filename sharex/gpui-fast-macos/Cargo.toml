@@ -1,14 +1,14 @@
 # ShareX build of `gpui-fast-macos`, for `[patch.crates-io]` in ShareX-Rust.
 #
 # The source is `crates/gpui_platform_macos`, the crate GPUI Fast publishes as `gpui-fast-macos`, with the patches
-# listed in PATCHES.md. This manifest is the published 0.1.23 manifest with the version raised to `0.1.23+sharex.N`
-# (build metadata, so `^0.1.23` still matches) and the library path pointing at the workspace source. It depends on the
+# listed in PATCHES.md. This manifest is the published 0.1.24 manifest with the version raised to `0.1.24+sharex.N`
+# (build metadata, so `^0.1.24` still matches) and the library path pointing at the workspace source. It depends on the
 # published crates, not on this repository's workspace crates, so ShareX gets one copy of GPUI Fast.
 # It is its own workspace root so the repository's workspace does not claim it.
 [package]
 edition = "2024"
 name = "gpui-fast-macos"
-version = "0.1.23+sharex.1"
+version = "0.1.24+sharex.1"
 authors = ["Longbridge"]
 build = false
 publish = false
@@ -17,7 +17,7 @@ autobins = false
 autoexamples = false
 autotests = false
 autobenches = false
-description = "gpui-fast-macos 0.1.23 with ShareX's macOS patches (see PATCHES.md at the repository root)"
+description = "gpui-fast-macos 0.1.24 with ShareX's macOS patches (see PATCHES.md at the repository root)"
 license = "Apache-2.0"
 repository = "https://github.com/ShareX/gpui-fast"
 resolver = "2"
@@ -47,7 +47,7 @@ path = "../../crates/gpui_platform_macos/src/gpui_platform_macos.rs"
 doctest = false
 
 [dependencies.gpui]
-version = "^0.1.23"
+version = "^0.1.24"
 default-features = false
 package = "gpui-fast"
 
@@ -92,11 +92,11 @@ version = "0.5"
 version = "0.3.34"
 
 [target.'cfg(target_os = "macos")'.dependencies.gpui_platform_apple]
-version = "^0.1.23"
+version = "^0.1.24"
 package = "gpui-fast-apple"
 
 [target.'cfg(target_os = "macos")'.dependencies.gpui_scheduler]
-version = "^0.1.23"
+version = "^0.1.24"
 package = "gpui-fast-scheduler"
 
 [target.'cfg(target_os = "macos")'.dependencies.gpui_util]
@@ -278,8 +278,8 @@ version = "1.1"
 features = ["serde"]
 
 [target.'cfg(target_os = "macos")'.dev-dependencies]
-gpui = { version = "^0.1.23", features = ["test-support"], package = "gpui-fast" }
-gpui_platform_apple = { version = "^0.1.23", features = ["test-support"], package = "gpui-fast-apple" }
+gpui = { version = "^0.1.24", features = ["test-support"], package = "gpui-fast" }
+gpui_platform_apple = { version = "^0.1.24", features = ["test-support"], package = "gpui-fast-apple" }
 
 [lints.rust.unexpected_cfgs]
 level = "allow"
