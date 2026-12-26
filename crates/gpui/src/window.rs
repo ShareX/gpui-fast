@@ -995,8 +995,9 @@ pub(crate) struct TooltipBounds {
 
 #[derive(Clone)]
 pub(crate) struct TooltipRequest {
-    id: TooltipId,
-    tooltip: AnyTooltip,
+    pub(crate) id: TooltipId,
+    pub(crate) tooltip: AnyTooltip,
+    pub(crate) fast_band: u32,
 }
 
 /// The ids of the elements being drawn, root first, with the hash of every
@@ -4666,7 +4667,7 @@ impl Window {
         } else if let Some(mut drag_element) = active_drag_element {
             drag_element.paint(self, cx);
         } else if let Some(mut tooltip_element) = tooltip_element {
-            tooltip_element.paint(self, cx);
+            crate::fast::beyond_window::tooltip::paint(&mut tooltip_element, self, cx);
         }
 
         #[cfg(any(feature = "inspector", debug_assertions))]
@@ -4754,6 +4755,7 @@ impl Window {
                     );
                 }
             }
+            crate::fast::beyond_window::tooltip::place(self, &tooltip_request, &mut tooltip_bounds);
 
             // It's possible for an element to have an active tooltip while not being painted (e.g.
             // via the `visible_on_hover` method). Since mouse listeners are not active in this
@@ -4765,7 +4767,7 @@ impl Window {
             }
 
             self.with_absolute_element_offset(tooltip_bounds.origin, |window| {
-                element.prepaint(window, cx)
+                crate::fast::beyond_window::tooltip::prepaint(&mut element, window, cx)
             });
 
             self.tooltip_bounds = Some(TooltipBounds {
@@ -5102,9 +5104,7 @@ impl Window {
     pub fn set_tooltip(&mut self, tooltip: AnyTooltip) -> TooltipId {
         self.invalidator.debug_assert_prepaint();
         let id = TooltipId(post_inc(&mut self.next_tooltip_id.0));
-        self.next_frame
-            .tooltip_requests
-            .push(Some(TooltipRequest { id, tooltip }));
+        crate::fast::beyond_window::tooltip::request(self, id, tooltip);
         id
     }
 

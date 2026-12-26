@@ -1,10 +1,10 @@
 # ShareX patches for GPUI Fast
 
-ShareX builds the `sharex` branch (merged with upstream `v0.1.24`, [`b1e7ad5`](https://github.com/ShareX/gpui-fast/commit/b1e7ad5)): `gpui-fast` `0.1.24+sharex.1`, `gpui-fast-linux` `0.1.24+sharex.1`, `gpui-fast-windows` `0.1.24+sharex.1`, `gpui-fast-macos` `0.1.24+sharex.1`, and AccessKit's `accesskit_atspi_common` `0.21.2+sharex.1`. `ShareX-Rust` pins a commit of it with the `rev` of those five `[patch.crates-io]` entries in its `Cargo.toml`. (`gpui-fast-apple` is no longer patched under `sharex/`, because GPUI Fast `0.1.23` ships all of ShareX's Apple fixes upstream. `gpui-fast-wgpu` is no longer patched under `sharex/`, because GPUI Fast `0.1.24` ships patch 24 / `#266` upstream. GPUI Fast `0.1.24` also ships patch 23 / `#268` upstream; `gpui-fast-windows` remains packaged for patch 25.)
+ShareX builds the `sharex` branch (merged with upstream `v0.1.24`, [`b1e7ad5`](https://github.com/ShareX/gpui-fast/commit/b1e7ad5)): `gpui-fast` `0.1.24+sharex.2`, `gpui-fast-linux` `0.1.24+sharex.1`, `gpui-fast-windows` `0.1.24+sharex.1`, `gpui-fast-macos` `0.1.24+sharex.1`, and AccessKit's `accesskit_atspi_common` `0.21.2+sharex.1`. `ShareX-Rust` pins a commit of it with the `rev` of those five `[patch.crates-io]` entries in its `Cargo.toml`. (`gpui-fast-apple` is no longer patched under `sharex/`, because GPUI Fast `0.1.23` ships all of ShareX's Apple fixes upstream. `gpui-fast-wgpu` is no longer patched under `sharex/`, because GPUI Fast `0.1.24` ships patch 24 / `#266` upstream. GPUI Fast `0.1.24` also ships patch 23 / `#268` upstream; `gpui-fast-windows` remains packaged for patch 25.)
 
 ## At a glance
 
-Eighteen carried patches (13 Linux, 1 Core, 1 Windows, 2 macOS on top of upstream `v0.1.24`, and 2 AT-SPI on top of AccessKit `accesskit_atspi_common` `0.21.2`), plus five `v0.1.22` patches dropped in `v0.1.23` and two `v0.1.23` backports dropped in `v0.1.24`.
+Nineteen carried patches (13 Linux, 2 Core, 1 Windows, 2 macOS on top of upstream `v0.1.24`, and 2 AT-SPI on top of AccessKit `accesskit_atspi_common` `0.21.2`), plus five `v0.1.22` patches dropped in `v0.1.23` and two `v0.1.23` backports dropped in `v0.1.24`.
 
 | # | Where | What was wrong | ShareX-Rust issue | Commits | Upstream |
 |---|---|---|---|---|---|
@@ -26,6 +26,7 @@ Eighteen carried patches (13 Linux, 1 Core, 1 Windows, 2 macOS on top of upstrea
 | 21 | macOS | Popup and menu panels opened at the parent window's level instead of pop-up menu level (101), so floating windows covered them | #1908 | [`2673828`](https://github.com/ShareX/gpui-fast/commit/2673828) | Not proposed yet |
 | 22 | macOS | A stale mouse move could displace the native file drag target | #1921 | [`8625f64`](https://github.com/ShareX/gpui-fast/commit/8625f64) | Not proposed yet |
 | 25 | Windows | After the pointer had been over a popup shown beyond its window (the Tools grid), the window could miss the pointer coming back from another window, and kept that window's cursor (the region capture's crosshair) | none (reported 2026-12-25) | [`3657aff`](https://github.com/ShareX/gpui-fast/commit/3657aff) | Not proposed yet; upstream `main` has the same code |
+| 26 | All (core) | The tooltip of an element in a popup shown beyond its window (the color picker) was drawn behind the popup | none (reported 2026-12-26) | [`2d0838d`](https://github.com/ShareX/gpui-fast/commit/2d0838d) | Not proposed yet; upstream `main` has the same code |
 
 Not patches: [`69fbd15`](https://github.com/ShareX/gpui-fast/commit/69fbd15) (rebase onto upstream `v0.1.23`), [`7afa563`](https://github.com/ShareX/gpui-fast/commit/7afa563), [`dc78034`](https://github.com/ShareX/gpui-fast/commit/dc78034) and [`75ddc89`](https://github.com/ShareX/gpui-fast/commit/75ddc89) only package, lock, or configure standalone test dev-dependencies for the `sharex/` crates.
 
@@ -54,7 +55,7 @@ The branch `sharex` is `ShareX/gpui-fast` merged with upstream `v0.1.24` (`b1e7a
 
 `sharex/gpui-fast-linux/Cargo.toml` is the manifest ShareX builds: package `gpui-fast-linux`, version `0.1.24+sharex.1` (build metadata, so GPUI Fast's `^0.1.24` still matches; raise N with each change), the published `0.1.24` dependencies (including `zed-xim = "0.3.0"` from upstream `#284`, plus standalone dev-dependencies), and `[lib] path` pointing at `../../crates/gpui_platform_linux/src/gpui_platform_linux.rs`. `ShareX-Rust` pins it with `[patch.crates-io] gpui-fast-linux = { git = "https://github.com/ShareX/gpui-fast", rev = "<sha>" }`. Build and test it on its own with `cargo test --manifest-path sharex/gpui-fast-linux/Cargo.toml --lib --locked`.
 
-`sharex/gpui-fast/Cargo.toml` is the same for GPUI Fast's core crate: package `gpui-fast`, version `0.1.24+sharex.1`, the published `0.1.24` manifest with `[lib] path` pointing at `../../crates/gpui/src/gpui.rs`, `build = "../../crates/gpui/build.rs"`, and a `src` symlink to `../../crates/gpui/src`. Build and test it with `cargo test --manifest-path sharex/gpui-fast/Cargo.toml --lib --features test-support --locked`.
+`sharex/gpui-fast/Cargo.toml` is the same for GPUI Fast's core crate: package `gpui-fast`, version `0.1.24+sharex.2`, the published `0.1.24` manifest with `[lib] path` pointing at `../../crates/gpui/src/gpui.rs`, `build = "../../crates/gpui/build.rs"`, and a `src` symlink to `../../crates/gpui/src`. Build and test it with `cargo test --manifest-path sharex/gpui-fast/Cargo.toml --lib --features test-support --locked`.
 
 `sharex/gpui-fast-windows/Cargo.toml` packages GPUI Fast's Windows platform crate: package `gpui-fast-windows`, version `0.1.24+sharex.1`, the published `0.1.24` manifest with `[lib] path` pointing at `../../crates/gpui_platform_windows/src/gpui_platform_windows.rs`. Its build script is `sharex/gpui-fast-windows/build.rs`, the crate's own with the resources read from `../../crates/gpui_platform_windows/resources` (a symlink would be a plain file in a Windows checkout), so the application manifest is still embedded unless the host turns on `windows-manifest-provided-by-host`. Build it on Windows with `cargo build --manifest-path sharex/gpui-fast-windows/Cargo.toml --lib --locked`.
 
@@ -96,11 +97,12 @@ Because upstream renamed `crates/gpui_linux` to `crates/gpui_platform_linux` and
 | A drop whose data comes after the next drag started (lines marked `ShareX patch: #1384` in `external_drop.rs`, `wayland/client.rs`, `x11/client.rs`) | Delivers late superseded handler drops as `ExternalDropEvent::LateDrop`, brackets late GPUI file drops around an active GPUI drag (`late_file_drop`), and preserves superseded X11 drop properties/INCR transfers (up to `XDND_MAX_SUPERSEDED = 4`) | Not proposed: builds on #436 and #254. ShareX-Rust #1384 |
 | Minimum and maximum size after opening (`window_size.rs`, new; `gpui_platform_linux.rs`, `linux.rs`, `wayland/client.rs`, `wayland/window.rs`) | Adds `window_size::set_min_size` and `set_max_size` to update `xdg_toplevel` min/max logical geometry limits on open Wayland toplevel windows and commit the surface (clamping to non-negative bounds within the GPU max texture size) | Not proposed. ShareX-Rust #1705 |
 
-### Core patch (`gpui-fast`, `sharex/gpui-fast`)
+### Core patches (`gpui-fast`, `sharex/gpui-fast`)
 
 | Patch | What and why | Upstream |
 |---|---|---|
 | Suppress missing-font warning for GPUI Kit's sentinel font (`crates/gpui/src/text_system.rs` and `crates/gpui/src/fast/text.rs`, lines marked `ShareX patch (ShareX-Rust #1853)`) | `should_warn_missing_font` suppresses the `failed to load font` warning only for `"gpui-kit-font-that-is-not-installed"` (`SENTINEL_UNINSTALLED_FONT_FAMILY`), leaving warnings for all other missing fonts intact. Test: `sentinel_uninstalled_font_suppresses_warning_only_for_sentinel` | Not proposed: GPUI Kit sentinel-specific. ShareX-Rust #1853 |
+| Draw a popup's tooltips on the popup (`crates/gpui/src/fast/beyond_window/tooltip.rs`, new, called from `set_tooltip`, `prepaint_tooltip` and `draw_roots` in `crates/gpui/src/window.rs`) | A layer opted in with `Deferred::beyond_window` is drawn on a surface of its own above the window, but the window drew every tooltip in itself, below that surface. `TooltipRequest` now keeps the popup band it was asked for in; its tooltip is placed in that popup's room and drawn in its band, above its content. Tooltips of elements in the window are unchanged. Tests: `a_tooltip_in_a_popup_is_drawn_on_the_popup`, `a_tooltip_goes_after_the_pointer_or_before_it_and_stays_in_the_room` | Not proposed yet; upstream `main` has the same code |
 
 ### Windows patch (`gpui-fast-windows`, `sharex/gpui-fast-windows`)
 
