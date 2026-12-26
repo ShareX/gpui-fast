@@ -16,7 +16,8 @@
 //! ([`present`]). Pointer input on a popup comes back to the window as the
 //! window's own input. A press the window cannot see — on its title bar, on
 //! another application — reaches only the popups' listeners
-//! ([`outside_press`]).
+//! ([`outside_press`]). The tooltip of an element in a popup is drawn on the
+//! popup's surface ([`tooltip`]).
 //!
 //! A window that shows no popup does no more than check an empty table.
 
@@ -25,6 +26,7 @@ pub(crate) mod outside_press;
 pub(crate) mod present;
 #[cfg(any(test, feature = "test-support", feature = "bench-support"))]
 pub(crate) mod test_host;
+pub(crate) mod tooltip;
 
 use std::ops::Range;
 
@@ -431,6 +433,8 @@ pub(crate) struct WindowPopups {
     /// What each deferred draw being prepainted or painted changed, innermost
     /// last, for [`finish_deferred`] to put back.
     entered: Vec<Entered>,
+    /// This frame: the popup the tooltip shown is drawn in, if any.
+    tooltip: Option<Scope>,
     /// What the platform shows ([`present`]).
     pub(crate) shown: present::Shown,
     /// The scene a popup is handed to the platform in, kept from one present
@@ -504,6 +508,7 @@ pub(crate) fn begin_frame(window: &mut Window) {
     popups.host = None;
     popups.deferred_in.clear();
     popups.entered.clear();
+    popups.tooltip = None;
     if popups.by_key.is_empty() {
         return;
     }

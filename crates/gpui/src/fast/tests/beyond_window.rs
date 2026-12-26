@@ -5,6 +5,7 @@ use std::{
     cell::{Cell, RefCell},
     panic::Location,
     rc::Rc,
+    time::Duration,
 };
 
 use crate::prelude::FluentBuilder as _;
@@ -12,8 +13,8 @@ use crate::{
     AnyElement, AnyWindowHandle, App, AppContext as _, Bounds, Context, DispatchPhase, Element,
     ElementId, Entity, FocusHandle, GlobalElementId, Hsla, InspectorElementId, InteractiveElement,
     IntoElement, LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent, ParentElement, Pixels,
-    PlatformInput, Render, StatefulInteractiveElement, Styled, TestAppContext, Window, anchored,
-    canvas, deferred, div,
+    PlatformInput, Point, Render, StatefulInteractiveElement, Styled, TestAppContext, Window,
+    anchored, canvas, deferred, div,
     fast::beyond_window::{
         bands::BAND_SHIFT,
         test_host::{fail_presents, place_popups, set_screens, simulate_placement, with_host},
@@ -1621,4 +1622,122 @@ fn where_the_platform_places_popups_a_moved_frame_stays_on_device_pixels(cx: &mu
         let (_, bounds, _) = frame(cx);
         assert!(on_device_pixels(bounds), "moved {moved}: {bounds:?}");
     }
+}
+
+const TIP: u32 = 0xff00ff;
+
+/// What the tooltip below shows.
+struct Tip;
+
+impl Render for Tip {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().w(px(80.)).h(px(30.)).bg(rgb(TIP))
+    }
+}
+
+/// A popup over the window's bottom edge, a button with a tooltip filling
+/// it, and a button in the window, with one too.
+struct Tips;
+
+impl Render for Tips {
+    fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let bottom = window.viewport_size().height;
+        let button = |id: &'static str| {
+            div()
+                .id(id)
+                .size(px(100.))
+                .tooltip(|_, cx| cx.new(|_| Tip).into())
+        };
+        div().size_full().child(button("in-window")).child(
+            deferred(
+                anchored()
+                    .position(point(px(200.), bottom - px(50.)))
+                    .child(button("in-popup").bg(rgb(MENU))),
+            )
+            .beyond_window(),
+        )
+    }
+}
+
+/// Rests the pointer at `at` until a tooltip shows, and gives where the
+/// tooltip is drawn, its draw order and the popup's bounds.
+fn rest_at(
+    cx: &mut TestAppContext,
+    window: AnyWindowHandle,
+    at: Point<Pixels>,
+) -> (Option<(Bounds<Pixels>, u32)>, Bounds<Pixels>) {
+    cx.update_window(window, |_, window, cx| {
+        let moved = MouseMoveEvent {
+            position: at,
+            ..Default::default()
+        };
+        window.dispatch_event(PlatformInput::MouseMove(moved), cx);
+    })
+    .unwrap();
+    cx.executor().advance_clock(Duration::from_secs(1));
+    cx.run_until_parked();
+    cx.update_window(window, |_, window, cx| {
+        window.draw(cx).clear(cx);
+        crate::fast::composition::present(window);
+        let color: Hsla = rgb(TIP).into();
+        let scale = window.scale_factor();
+        let quads = &window.rendered_frame.scene.quads;
+        let tip = quads
+            .iter()
+            .find(|quad| quad.background.solid == color)
+            .map(|quad| {
+                let bounds = quad.bounds.map(|value| px(value.0 / scale));
+                (bounds, quad.order)
+            });
+        let popup = with_host(window, |host| {
+            assert_eq!(host.shown.len(), 1);
+            host.shown.values().next().unwrap().0.bounds()
+        });
+        (tip, popup)
+    })
+    .unwrap()
+}
+
+#[crate::test]
+fn a_tooltip_in_a_popup_is_drawn_on_the_popup(cx: &mut TestAppContext) {
+    let window: AnyWindowHandle = cx
+        .add_window(|window, _| {
+            let bottom = window.viewport_size().height;
+            window.simulate_popup_room(Some(Bounds::from_corners(
+                point(px(-500.), px(-500.)),
+                point(px(4000.), bottom + px(200.)),
+            )));
+            Tips
+        })
+        .into();
+    let bottom = cx
+        .update_window(window, |_, window, _| window.viewport_size().height)
+        .unwrap();
+
+    let (tip, _) = rest_at(cx, window, point(px(10.), px(10.)));
+    let (bounds, order) = tip.expect("the window's tooltip");
+    assert_eq!(bounds.origin, point(px(11.), px(11.)));
+    assert!(order < 1 << BAND_SHIFT, "it is drawn in the window");
+
+    // In the popup, past the window's edge: placed by the pointer all the
+    // same, above the popup's content, on a surface with room for it.
+    let (tip, popup) = rest_at(cx, window, point(px(290.), bottom + px(20.)));
+    let (bounds, order) = tip.expect("the popup's tooltip");
+    assert_eq!(bounds.origin, point(px(291.), bottom + px(21.)));
+    let menu = cx
+        .update_window(window, |_, window, _| {
+            let color: Hsla = rgb(MENU).into();
+            let quads = &window.rendered_frame.scene.quads;
+            let menu = quads.iter().find(|quad| quad.background.solid == color);
+            menu.unwrap().order
+        })
+        .unwrap();
+    assert!(menu >= 1 << BAND_SHIFT);
+    assert_eq!(order >> BAND_SHIFT, menu >> BAND_SHIFT);
+    assert!(order > menu, "it is drawn above the popup's content");
+    assert_eq!(popup.union(&bounds), popup);
+
+    // It goes with the pointer.
+    let (tip, _) = rest_at(cx, window, point(px(600.), px(300.)));
+    assert_eq!(tip, None);
 }
