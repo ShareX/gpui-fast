@@ -1252,7 +1252,7 @@ checksum = "2b83c778dfa203a4d6e56e6669997027f9ff599f84068cb77b1384f4f2a6628b"
 
 [[package]]
 name = "gpui-fast"
-version = "0.1.24+sharex.1"
+version = "0.1.24+sharex.2"
 dependencies = [
  "accesskit",
  "anyhow",
