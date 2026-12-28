@@ -1273,19 +1273,6 @@ pub(super) fn reveal_path_internal(
         .detach();
 }
 
-// ShareX patch: #1592
-/// The `PinchEvent::delta` for an update of a touchpad pinch. Wayland's pointer gestures and XInput report the scale of
-/// the whole gesture since it began; GPUI's delta is relative to the update before, as on macOS (0.1 is 10% more than it
-/// was). Zero when there is no scale to compare with.
-#[cfg(any(feature = "wayland", feature = "x11"))]
-pub(super) fn pinch_delta(previous_scale: f32, scale: f32) -> f32 {
-    if previous_scale > 0.0 {
-        scale / previous_scale - 1.0
-    } else {
-        0.0
-    }
-}
-
 #[cfg(any(feature = "wayland", feature = "x11"))]
 pub(super) fn is_within_click_distance(a: Point<Pixels>, b: Point<Pixels>) -> bool {
     let diff = a - b;
@@ -1869,22 +1856,6 @@ mod tests {
             error.to_string(),
             "libxkbcommon failed to create an XKB context"
         );
-    }
-
-    // ShareX patch: #1592
-    #[cfg(any(feature = "wayland", feature = "x11"))]
-    #[test]
-    fn pinch_deltas_compound_to_the_gesture_scale() {
-        let (mut previous_scale, mut zoom) = (1.0_f32, 1.0_f32);
-        for step in 1..=10 {
-            let scale = 1.0 + step as f32 / 10.0;
-            zoom *= 1.0 + pinch_delta(previous_scale, scale);
-            previous_scale = scale;
-        }
-        assert!((zoom - 2.0).abs() < 1e-5, "{zoom}");
-        assert!((pinch_delta(2.0, 1.0) + 0.5).abs() < 1e-6);
-        assert_eq!(pinch_delta(0.0, 1.5), 0.0);
-        assert_eq!(pinch_delta(-1.0, 1.5), 0.0);
     }
 
     #[test]
