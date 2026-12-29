@@ -629,7 +629,9 @@ impl WindowsWindow {
         let this = this.unwrap();
 
         register_drag_drop(&this)?;
-        set_non_rude_hwnd(hwnd, !fullscreen);
+        if crate::fast::non_rude::should_set_on_create(fullscreen) {
+            set_non_rude_hwnd(hwnd, true);
+        }
         configure_dwm_dark_mode(hwnd, appearance);
         if params.kind == WindowKind::PopUp {
             hide_dwm_border(hwnd, windows_build_number);
@@ -1905,7 +1907,10 @@ fn set_non_rude_hwnd(hwnd: HWND, non_rude: bool) {
     if non_rude {
         unsafe { SetPropW(hwnd, w!("NonRudeHWND"), Some(HANDLE(1 as _))) }.log_err();
     } else {
-        unsafe { RemovePropW(hwnd, w!("NonRudeHWND")) }.log_err();
+        crate::fast::non_rude::ignore_absent_property(unsafe {
+            RemovePropW(hwnd, w!("NonRudeHWND"))
+        })
+        .log_err();
     }
 }
 
